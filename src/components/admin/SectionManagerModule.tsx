@@ -90,7 +90,7 @@ export const SectionManagerModule: React.FC<SectionManagerModuleProps> = ({
   };
 
   const handleAddSection = () => {
-    const id = `sec-${Date.now()}`;
+    const id = crypto.randomUUID();
     const created: SiteSection = {
       id,
       pageId: selectedPageId,
@@ -117,7 +117,7 @@ export const SectionManagerModule: React.FC<SectionManagerModuleProps> = ({
   };
 
   const handleDuplicate = (sec: SiteSection) => {
-    const id = `sec-${Date.now()}`;
+    const id = crypto.randomUUID();
     const dup: SiteSection = {
       ...sec,
       id,

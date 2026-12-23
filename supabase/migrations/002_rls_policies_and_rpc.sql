@@ -32,6 +32,22 @@ as $$
   );
 $$;
 
+-- Helper: checks if the currently authenticated user is a super_admin (SECURITY DEFINER avoids RLS recursion)
+create or replace function public.is_super_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1
+    from public.admin_profiles
+    where id = auth.uid()
+      and role = 'super_admin'
+  );
+$$;
+
 -- Helper: safe admin bootstrap ONLY when zero admins exist yet
 create or replace function public.bootstrap_first_admin(p_full_name text default 'Site Owner')
 returns boolean
@@ -66,17 +82,28 @@ $$;
 -- RLS Policies: Draft & Admin Tables are strictly admin-only!
 -- Public visitors NEVER read draft tables directly; they read only the published snapshot via RPC.
 
--- admin_profiles
+-- admin_profiles (uses SECURITY DEFINER helpers to prevent 42P17 infinite recursion)
 drop policy if exists "Admins can view own and team profiles" on public.admin_profiles;
 create policy "Admins can view own and team profiles"
   on public.admin_profiles for select
-  using (public.is_admin() or id = auth.uid());
+  using (id = auth.uid() or public.is_admin());
 
 drop policy if exists "Super admins manage admin profiles" on public.admin_profiles;
-create policy "Super admins manage admin profiles"
-  on public.admin_profiles for all
-  using (exists (select 1 from public.admin_profiles where id = auth.uid() and role = 'super_admin'))
-  with check (exists (select 1 from public.admin_profiles where id = auth.uid() and role = 'super_admin'));
+drop policy if exists "Super admins insert admin profiles" on public.admin_profiles;
+create policy "Super admins insert admin profiles"
+  on public.admin_profiles for insert
+  with check (public.is_super_admin());
+
+drop policy if exists "Super admins update admin profiles" on public.admin_profiles;
+create policy "Super admins update admin profiles"
+  on public.admin_profiles for update
+  using (public.is_super_admin())
+  with check (public.is_super_admin());
+
+drop policy if exists "Super admins delete admin profiles" on public.admin_profiles;
+create policy "Super admins delete admin profiles"
+  on public.admin_profiles for delete
+  using (public.is_super_admin());
 
 -- themes
 drop policy if exists "Admins full access to themes" on public.themes;

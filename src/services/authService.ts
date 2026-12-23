@@ -48,19 +48,41 @@ export const authService = {
       return { user: null, error: error?.message || 'Invalid credentials' };
     }
 
-    // Attempt first-admin bootstrap if admin_profiles is currently empty
-    await supabase.rpc('bootstrap_first_admin', { p_full_name: data.user.email?.split('@')[0] || 'Site Owner' });
+    const { error: rpcError } = await supabase.rpc('bootstrap_first_admin', {
+      p_full_name: data.user.email?.split('@')[0] || 'Site Owner',
+    });
 
-    const admin = await this.getCurrentAdmin();
-    if (!admin) {
+    const { data: profile, error: profileError } = await supabase
+      .from('admin_profiles')
+      .select('id, email, full_name, role')
+      .eq('id', data.user.id)
+      .maybeSingle();
+
+    if (profileError) {
+      await supabase.auth.signOut();
+      return { user: null, error: `Admin lookup failed: ${profileError.message}` };
+    }
+
+    if (!profile) {
       await supabase.auth.signOut();
       return {
         user: null,
-        error: 'This account is authenticated, but not authorized in admin_profiles.',
+        error: rpcError
+          ? `Setup incomplete (${rpcError.message}). Ensure 002_rls_policies_and_rpc.sql was executed.`
+          : 'This account is authenticated, but not authorized in admin_profiles.',
       };
     }
 
-    return { user: admin, error: null };
+    return {
+      user: {
+        id: profile.id,
+        email: profile.email,
+        fullName: profile.full_name,
+        role: profile.role,
+        isDemo: false,
+      },
+      error: null,
+    };
   },
 
   async signUpFirstAdmin(
@@ -92,15 +114,39 @@ export const authService = {
       };
     }
 
-    await supabase.rpc('bootstrap_first_admin', { p_full_name: fullName.trim() || 'Site Owner' });
-    const admin = await this.getCurrentAdmin();
-    if (!admin) {
+    const { error: rpcError } = await supabase.rpc('bootstrap_first_admin', {
+      p_full_name: fullName.trim() || 'Site Owner',
+    });
+
+    const { data: profile, error: profileError } = await supabase
+      .from('admin_profiles')
+      .select('id, email, full_name, role')
+      .eq('id', data.session.user.id)
+      .maybeSingle();
+
+    if (profileError) {
+      return { user: null, error: `Admin profile error: ${profileError.message}` };
+    }
+
+    if (!profile) {
       return {
         user: null,
-        error: 'An admin already exists. Ask the site owner to add your user to admin_profiles.',
+        error: rpcError
+          ? `Setup incomplete (${rpcError.message}). Ensure 002_rls_policies_and_rpc.sql was executed.`
+          : 'An admin already exists. Ask the site owner to add your user to admin_profiles.',
       };
     }
-    return { user: admin, error: null };
+
+    return {
+      user: {
+        id: profile.id,
+        email: profile.email,
+        fullName: profile.full_name,
+        role: profile.role,
+        isDemo: false,
+      },
+      error: null,
+    };
   },
 
   enterDemoMode(): AdminUser {

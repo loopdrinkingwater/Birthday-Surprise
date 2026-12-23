@@ -47,7 +47,7 @@ export const ThemeEditorModule: React.FC<ThemeEditorModuleProps> = ({
       .replace(/[^a-z0-9]+/g, '-');
     const custom: ThemeConfig = {
       ...activeTheme,
-      id: `theme-${Date.now()}`,
+      id: crypto.randomUUID(),
       slug: `${slug}-${Date.now().toString().slice(-4)}`,
       name: newThemeName.trim(),
       isPreset: false,

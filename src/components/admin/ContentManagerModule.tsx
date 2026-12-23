@@ -467,7 +467,7 @@ export const ContentManagerModule: React.FC<ContentManagerModuleProps> = ({
                       );
                     } else {
                       const newVideoSec: SiteSection = {
-                        id: `sec-video-${Date.now()}`,
+                        id: crypto.randomUUID(),
                         pageId: section.pageId,
                         sectionType: 'video_surprise',
                         title: 'A Special Video For You',

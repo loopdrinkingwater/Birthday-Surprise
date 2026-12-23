@@ -48,7 +48,7 @@ export const PageBuilderModule: React.FC<PageBuilderModuleProps> = ({
       baseSlug = `${baseSlug}-${Date.now().toString().slice(-3)}`;
     }
     const created: SitePage = {
-      id: `page-${Date.now()}`,
+      id: crypto.randomUUID(),
       title: newTitle.trim(),
       slug: baseSlug,
       description: '',
@@ -68,7 +68,7 @@ export const PageBuilderModule: React.FC<PageBuilderModuleProps> = ({
   const handleDuplicate = (page: SitePage) => {
     const dup: SitePage = {
       ...page,
-      id: `page-${Date.now()}`,
+      id: crypto.randomUUID(),
       title: `${page.title} Copy`,
       slug: `${page.slug}-${Date.now().toString().slice(-3)}`,
       isHome: false,
