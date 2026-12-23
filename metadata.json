@@ -1,0 +1,8 @@
+{
+  "name": "Forever Yours Studio — Birthday Surprise Builder",
+  "description": "A dynamic, customizable birthday surprise website builder with multi-stage interactive experiences, live preview, and publishing.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
