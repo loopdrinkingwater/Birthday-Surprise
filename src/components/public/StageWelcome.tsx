@@ -1,14 +1,11 @@
 import React from 'react';
-import { ArrowRight, Music, Volume2 } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { SiteSection, ThemeConfig } from '../../types/builder';
 
 interface StageWelcomeProps {
   section: SiteSection;
   theme: ThemeConfig;
   nickname: string;
-  musicEnabled: boolean;
-  isMusicPlaying: boolean;
-  onToggleMusic: () => void;
   onStart: () => void;
 }
 
@@ -16,13 +13,9 @@ export const StageWelcome: React.FC<StageWelcomeProps> = ({
   section,
   theme,
   nickname,
-  musicEnabled,
-  isMusicPlaying,
-  onToggleMusic,
   onStart,
 }) => {
   const kicker = section.config.kicker || `For ${nickname}`;
-  const showMusicPrompt = section.config.showMusicPrompt !== false && musicEnabled;
 
   return (
     <section
@@ -92,7 +85,7 @@ export const StageWelcome: React.FC<StageWelcomeProps> = ({
           {section.subtitle}
         </p>
 
-        <div className="flex flex-col items-center gap-4 sm:flex-row">
+        <div className="flex items-center justify-center">
           <button
             type="button"
             onClick={onStart}
@@ -110,34 +103,6 @@ export const StageWelcome: React.FC<StageWelcomeProps> = ({
             <span>{section.buttonText || 'Begin The Surprise'}</span>
             <ArrowRight className="h-4 w-4" />
           </button>
-
-          {showMusicPrompt && (
-            <button
-              type="button"
-              onClick={onToggleMusic}
-              className="inline-flex min-h-[48px] items-center justify-center gap-2 border border-white/25 bg-white/10 px-5 py-3 text-sm font-medium text-white backdrop-blur-md transition hover:bg-white/20 whitespace-nowrap shrink-0"
-              style={{
-                borderRadius:
-                  theme.buttonStyle === 'pill'
-                    ? '9999px'
-                    : theme.buttonStyle === 'sharp'
-                    ? '4px'
-                    : theme.borderRadius,
-              }}
-            >
-              {isMusicPlaying ? (
-                <>
-                  <Volume2 className="h-4 w-4 text-rose-300" />
-                  <span>Music Playing</span>
-                </>
-              ) : (
-                <>
-                  <Music className="h-4 w-4" />
-                  <span>Play Background Music</span>
-                </>
-              )}
-            </button>
-          )}
         </div>
       </div>
     </section>

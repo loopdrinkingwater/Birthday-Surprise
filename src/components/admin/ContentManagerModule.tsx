@@ -19,14 +19,19 @@ export const ContentManagerModule: React.FC<ContentManagerModuleProps> = ({
   onAddMedia,
   onNotify,
 }) => {
+  const sortedSections = [...state.sections].sort((a, b) => a.sortOrder - b.sortOrder);
+
   const [selectedSectionId, setSelectedSectionId] = useState<string>(
-    state.sections[0]?.id || ''
+    sortedSections[0]?.id || ''
   );
   const [uploadingGallery, setUploadingGallery] = useState(false);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
 
   const section =
-    state.sections.find((s) => s.id === selectedSectionId) || state.sections[0];
+    sortedSections.find((s) => s.id === selectedSectionId) || sortedSections[0];
+
+  const targetGalleryCategory: MediaItem['category'] =
+    section?.config.galleryCategory === 'memories_2' ? 'memories_2' : 'memories';
 
   const updateSection = (patch: Partial<SiteSection>) => {
     if (!section) return;
@@ -51,7 +56,7 @@ export const ContentManagerModule: React.FC<ContentManagerModuleProps> = ({
       const res = await storageService.uploadMedia({
         file,
         bucket,
-        category: 'memories',
+        category: targetGalleryCategory,
       });
       if (res.error || !res.item) {
         onNotify(res.error || 'Upload failed.', 'error');
@@ -62,14 +67,21 @@ export const ContentManagerModule: React.FC<ContentManagerModuleProps> = ({
     }
 
     if (count > 0) {
-      onNotify(`Added ${count} item(s) to Memories Gallery.`, 'success');
+      onNotify(
+        `Added ${count} item(s) to ${section?.title || 'Memories Gallery'}.`,
+        'success'
+      );
     }
     setUploadingGallery(false);
     if (galleryInputRef.current) galleryInputRef.current.value = '';
   };
 
   const galleryItems = state.mediaLibrary
-    .filter((m) => m.mediaType === 'image' || m.mediaType === 'video')
+    .filter(
+      (m) =>
+        (m.mediaType === 'image' || m.mediaType === 'video') &&
+        m.category === targetGalleryCategory
+    )
     .sort(
       (a, b) =>
         a.sortOrder - b.sortOrder ||
@@ -87,7 +99,7 @@ export const ContentManagerModule: React.FC<ContentManagerModuleProps> = ({
 
       {/* Stage Selector Tabs */}
       <div className="flex gap-2 overflow-x-auto pb-1">
-        {state.sections.map((sec) => {
+        {sortedSections.map((sec) => {
           const isInactive = !sec.isEnabled || !sec.isVisible;
           return (
             <button
@@ -113,6 +125,32 @@ export const ContentManagerModule: React.FC<ContentManagerModuleProps> = ({
 
       {section && (
         <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
+          {section.sectionType === 'gallery' && targetGalleryCategory === 'memories_2' && (
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3.5">
+              <div>
+                <p className="text-xs font-semibold text-slate-900">
+                  Second Memories Gallery Status
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  Shown after Final Surprise and right before Watch Special Video. Upload a separate set of photos/videos below.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const nextActive = !(section.isEnabled && section.isVisible);
+                  updateSection({ isEnabled: nextActive, isVisible: nextActive });
+                }}
+                className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition whitespace-nowrap shrink-0 ${
+                  section.isEnabled && section.isVisible
+                    ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                    : 'bg-slate-200 text-slate-700 hover:bg-slate-300'
+                }`}
+              >
+                {section.isEnabled && section.isVisible ? 'Active (Click to Turn Off)' : 'Inactive (Click to Turn On)'}
+              </button>
+            </div>
+          )}
           {section.sectionType === 'video_surprise' && (
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3.5">
               <div>
@@ -120,7 +158,7 @@ export const ContentManagerModule: React.FC<ContentManagerModuleProps> = ({
                   Video Surprise Page Status
                 </p>
                 <p className="text-[11px] text-slate-500">
-                  When Active, Final Surprise leads to this video page before finishing. When Inactive, Final Surprise ends with &ldquo;Replay From Beginning&rdquo;.
+                  When Active, your celebration ends on this special video page. When Inactive, the journey ends at the previous stage.
                 </p>
               </div>
               <button
@@ -467,10 +505,33 @@ export const ContentManagerModule: React.FC<ContentManagerModuleProps> = ({
                   />
                 </div>
                 {(() => {
+                  const gallery2Sec = state.sections.find(
+                    (s) =>
+                      s.sectionType === 'gallery' &&
+                      s.config.galleryCategory === 'memories_2' &&
+                      s.pageId === section.pageId
+                  );
+                  const isGallery2Active = Boolean(
+                    gallery2Sec && gallery2Sec.isEnabled && gallery2Sec.isVisible
+                  );
                   const videoSec = state.sections.find(
                     (s) => s.sectionType === 'video_surprise' && s.pageId === section.pageId
                   );
                   const isVideoActive = Boolean(videoSec && videoSec.isEnabled && videoSec.isVisible);
+
+                  const toggleGallery2Page = () => {
+                    if (gallery2Sec) {
+                      const nextActive = !isGallery2Active;
+                      onUpdateSections(
+                        state.sections.map((s) =>
+                          s.id === gallery2Sec.id
+                            ? { ...s, isEnabled: nextActive, isVisible: nextActive }
+                            : s
+                        )
+                      );
+                    }
+                  };
+
                   const toggleVideoPage = () => {
                     if (videoSec) {
                       const nextActive = !isVideoActive;
@@ -508,41 +569,82 @@ export const ContentManagerModule: React.FC<ContentManagerModuleProps> = ({
                   };
 
                   return (
-                    <div className="sm:col-span-2 rounded-lg border border-slate-200 bg-slate-50 p-4">
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div>
-                          <p className="text-xs font-semibold text-slate-900">
-                            Next Stage: Video Surprise Page
-                          </p>
-                          <p className="text-[11px] text-slate-500">
-                            Show a button below instead of &ldquo;Replay From Beginning&rdquo; to open the final video page.
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={toggleVideoPage}
-                          className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition whitespace-nowrap shrink-0 ${
-                            isVideoActive
-                              ? 'bg-emerald-600 text-white hover:bg-emerald-700'
-                              : 'bg-slate-200 text-slate-700 hover:bg-slate-300'
-                          }`}
-                        >
-                          {isVideoActive ? 'Active (Turn Off)' : 'Inactive (Turn On)'}
-                        </button>
-                      </div>
-                      {isVideoActive && (
-                        <div className="mt-3">
-                          <label className="mb-1 block text-xs font-medium text-slate-700">
-                            Button Label to Open Video Page
-                          </label>
-                          <input
-                            type="text"
-                            value={section.config.videoButtonText ?? 'Watch Special Video'}
-                            onChange={(e) => updateConfig({ videoButtonText: e.target.value })}
-                            className="w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900"
-                          />
+                    <div className="sm:col-span-2 space-y-3">
+                      {gallery2Sec && (
+                        <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+                          <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                              <p className="text-xs font-semibold text-slate-900">
+                                Next Stage: Second Memories Gallery
+                              </p>
+                              <p className="text-[11px] text-slate-500">
+                                Show the extra photo gallery right after Final Surprise and before Watch Special Video.
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={toggleGallery2Page}
+                              className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition whitespace-nowrap shrink-0 ${
+                                isGallery2Active
+                                  ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                                  : 'bg-slate-200 text-slate-700 hover:bg-slate-300'
+                              }`}
+                            >
+                              {isGallery2Active ? 'Active (Turn Off)' : 'Inactive (Turn On)'}
+                            </button>
+                          </div>
+                          {isGallery2Active && (
+                            <div className="mt-3">
+                              <label className="mb-1 block text-xs font-medium text-slate-700">
+                                Button Label to Open Next Gallery
+                              </label>
+                              <input
+                                type="text"
+                                value={section.config.nextStageButtonText ?? 'More Memories'}
+                                onChange={(e) => updateConfig({ nextStageButtonText: e.target.value })}
+                                className="w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900"
+                              />
+                            </div>
+                          )}
                         </div>
                       )}
+
+                      <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div>
+                            <p className="text-xs font-semibold text-slate-900">
+                              Final Stage: Video Surprise Page
+                            </p>
+                            <p className="text-[11px] text-slate-500">
+                              Ends the surprise with your special video page.
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={toggleVideoPage}
+                            className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition whitespace-nowrap shrink-0 ${
+                              isVideoActive
+                                ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                                : 'bg-slate-200 text-slate-700 hover:bg-slate-300'
+                            }`}
+                          >
+                            {isVideoActive ? 'Active (Turn Off)' : 'Inactive (Turn On)'}
+                          </button>
+                        </div>
+                        {isVideoActive && !isGallery2Active && (
+                          <div className="mt-3">
+                            <label className="mb-1 block text-xs font-medium text-slate-700">
+                              Button Label to Open Video Page
+                            </label>
+                            <input
+                              type="text"
+                              value={section.config.videoButtonText ?? 'Watch Special Video'}
+                              onChange={(e) => updateConfig({ videoButtonText: e.target.value })}
+                              className="w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900"
+                            />
+                          </div>
+                        )}
+                      </div>
                     </div>
                   );
                 })()}
@@ -683,10 +785,10 @@ export const ContentManagerModule: React.FC<ContentManagerModuleProps> = ({
           <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
             <div>
               <h2 className="text-sm font-semibold text-slate-900">
-                Memories Gallery Photos &amp; Videos
+                {section.title || 'Memories Gallery'} — Photos &amp; Videos
               </h2>
               <p className="text-xs text-slate-500">
-                Upload new photos or videos straight from your device or edit captions and dates below.
+                Upload photos or videos specifically for this gallery page, or edit captions and dates below.
               </p>
             </div>
             <div>
@@ -711,7 +813,12 @@ export const ContentManagerModule: React.FC<ContentManagerModuleProps> = ({
           </div>
 
           <div className="space-y-4">
-            {galleryItems.map((item) => (
+            {galleryItems.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-xs text-slate-500">
+                No photos or videos uploaded for this gallery yet. Click &ldquo;Upload Photos / Videos&rdquo; above to add memories here.
+              </div>
+            ) : (
+              galleryItems.map((item) => (
               <div
                 key={item.id}
                 className="grid gap-3 rounded-lg border border-slate-200 p-3.5 sm:grid-cols-12"
@@ -754,7 +861,8 @@ export const ContentManagerModule: React.FC<ContentManagerModuleProps> = ({
                   />
                 </div>
               </div>
-            ))}
+              ))
+            )}
           </div>
         </div>
       )}

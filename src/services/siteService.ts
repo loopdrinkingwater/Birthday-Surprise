@@ -33,39 +33,101 @@ function loadLocalWishes(): BirthdayWish[] {
   return [];
 }
 
-function ensureVideoStageInSections(sections: SiteSection[]): SiteSection[] {
-  if (sections.some((s) => s.sectionType === 'video_surprise')) {
-    return sections;
+function ensureBuiltInStages(sections: SiteSection[], useUuid: boolean): SiteSection[] {
+  let nextSections = [...sections];
+
+  if (!nextSections.some((s) => s.sectionType === 'video_surprise')) {
+    const defaults = createDefaultBuilderState();
+    const defaultVideo = defaults.sections.find((s) => s.sectionType === 'video_surprise');
+    if (defaultVideo) {
+      const finalSec = nextSections.find((s) => s.sectionType === 'final_surprise');
+      const targetPageId = finalSec?.pageId || nextSections[0]?.pageId || defaultVideo.pageId;
+      const maxOrder = nextSections
+        .filter((s) => s.pageId === targetPageId)
+        .reduce((max, s) => Math.max(max, s.sortOrder), -1);
+
+      nextSections = nextSections.map((s) =>
+        s.sectionType === 'final_surprise'
+          ? {
+              ...s,
+              config: {
+                ...s.config,
+                videoButtonText: s.config.videoButtonText || 'Watch Special Video',
+              },
+            }
+          : s
+      );
+
+      nextSections.push({
+        ...defaultVideo,
+        id: useUuid ? crypto.randomUUID() : defaultVideo.id,
+        pageId: targetPageId,
+        sortOrder: maxOrder + 1,
+      });
+    }
   }
-  const defaults = createDefaultBuilderState();
-  const defaultVideo = defaults.sections.find((s) => s.sectionType === 'video_surprise');
-  if (!defaultVideo) return sections;
 
-  const finalSec = sections.find((s) => s.sectionType === 'final_surprise');
-  const targetPageId = finalSec?.pageId || sections[0]?.pageId || defaultVideo.pageId;
-  const maxOrder = sections
-    .filter((s) => s.pageId === targetPageId)
-    .reduce((max, s) => Math.max(max, s.sortOrder), -1);
+  if (
+    !nextSections.some(
+      (s) => s.sectionType === 'gallery' && s.config?.galleryCategory === 'memories_2'
+    )
+  ) {
+    const videoSec = nextSections.find((s) => s.sectionType === 'video_surprise');
+    const finalSec = nextSections.find((s) => s.sectionType === 'final_surprise');
+    const targetPageId =
+      videoSec?.pageId || finalSec?.pageId || nextSections[0]?.pageId || '';
 
-  const nextSections = sections.map((s) =>
-    s.sectionType === 'final_surprise'
-      ? {
-          ...s,
-          config: {
-            ...s.config,
-            videoButtonText: s.config.videoButtonText || 'Watch Special Video',
-          },
+    if (targetPageId) {
+      const insertOrder = videoSec
+        ? videoSec.sortOrder
+        : finalSec
+        ? finalSec.sortOrder + 1
+        : nextSections.length;
+
+      nextSections = nextSections.map((s) => {
+        if (s.pageId === targetPageId && s.sortOrder >= insertOrder) {
+          return { ...s, sortOrder: s.sortOrder + 1 };
         }
-      : s
-  );
+        if (s.sectionType === 'final_surprise') {
+          return {
+            ...s,
+            config: {
+              ...s.config,
+              nextStageButtonText: s.config.nextStageButtonText || 'More Memories',
+            },
+          };
+        }
+        return s;
+      });
 
-  nextSections.push({
-    ...defaultVideo,
-    pageId: targetPageId,
-    sortOrder: maxOrder + 1,
-  });
+      nextSections.push({
+        id: useUuid ? crypto.randomUUID() : 'sec-gallery-2',
+        pageId: targetPageId,
+        sectionType: 'gallery',
+        title: 'More Memories Together',
+        subtitle: 'A few more cherished moments before your final video surprise.',
+        sortOrder: insertOrder,
+        isEnabled: true,
+        isVisible: true,
+        layout: 'masonry',
+        heightMode: 'auto',
+        backgroundType: 'gradient',
+        backgroundValue: '',
+        backgroundImageUrl: '',
+        backgroundVideoUrl: '',
+        buttonText: 'Watch Special Video',
+        buttonUrl: '',
+        animationPreset: 'fade-up',
+        styleConfig: { textAlign: 'center' },
+        config: {
+          columns: 3,
+          galleryCategory: 'memories_2',
+        },
+      });
+    }
+  }
 
-  return nextSections;
+  return nextSections.sort((a, b) => a.sortOrder - b.sortOrder);
 }
 
 async function hashPinDigest(pin: string): Promise<string> {
@@ -267,8 +329,13 @@ function loadLocalDraft(): BuilderState {
     if (raw) {
       const parsed = JSON.parse(raw) as BuilderState;
       const migratedFlag = localStorage.getItem(LOCAL_VIDEO_STAGE_MIGRATED_KEY);
-      if (!migratedFlag) {
-        parsed.sections = ensureVideoStageInSections(parsed.sections || []);
+      if (
+        !migratedFlag ||
+        !parsed.sections?.some(
+          (s) => s.sectionType === 'gallery' && s.config?.galleryCategory === 'memories_2'
+        )
+      ) {
+        parsed.sections = ensureBuiltInStages(parsed.sections || [], false);
         localStorage.setItem(LOCAL_DRAFT_KEY, JSON.stringify(parsed));
         localStorage.setItem(LOCAL_VIDEO_STAGE_MIGRATED_KEY, '1');
       }
@@ -304,8 +371,9 @@ export const siteService = {
         if (rawPub) {
           const parsedPub = JSON.parse(rawPub) as PublicBundleResponse;
           if (parsedPub.snapshot && !localStorage.getItem('bsb_migrated_pub_video_v1')) {
-            parsedPub.snapshot.sections = ensureVideoStageInSections(
-              parsedPub.snapshot.sections || []
+            parsedPub.snapshot.sections = ensureBuiltInStages(
+              parsedPub.snapshot.sections || [],
+              false
             );
             localStorage.setItem(LOCAL_PUBLISHED_KEY, JSON.stringify(parsedPub));
             localStorage.setItem('bsb_migrated_pub_video_v1', '1');
@@ -439,9 +507,11 @@ export const siteService = {
       ? pagesRes.data.map((r) => mapPage(r as Record<string, unknown>))
       : defaults.pages;
 
-    const sections = sectionsRes.data && sectionsRes.data.length > 0
+    const rawSections = sectionsRes.data && sectionsRes.data.length > 0
       ? sectionsRes.data.map((r) => mapSection(r as Record<string, unknown>))
       : defaults.sections;
+
+    const sections = ensureBuiltInStages(rawSections, true);
 
     const animations = animsRes.data && animsRes.data.length > 0
       ? animsRes.data.map((r) => mapAnimation(r as Record<string, unknown>))

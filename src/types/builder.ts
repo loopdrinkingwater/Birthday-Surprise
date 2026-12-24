@@ -123,11 +123,13 @@ export interface SectionConfig {
   typingAnimation?: boolean;
   // Gallery
   columns?: 2 | 3 | 4;
+  galleryCategory?: string;
   // Final Surprise
   hiddenTitle?: string;
   hiddenMessage?: string;
   spotlightImageUrl?: string;
   spotlightVideoUrl?: string;
+  nextStageButtonText?: string;
   videoButtonText?: string;
   // Video Surprise Page
   videoUrl?: string;
@@ -172,7 +174,7 @@ export interface MediaItem {
   mediaType: MediaType;
   mimeType: string;
   fileSizeBytes: number;
-  category: 'memories' | 'hero' | 'music' | 'assets' | 'celebration';
+  category: 'memories' | 'memories_2' | 'hero' | 'music' | 'assets' | 'celebration';
   caption: string;
   memoryDate: string;
   description: string;

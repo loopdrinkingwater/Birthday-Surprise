@@ -154,7 +154,8 @@ export const MediaLibraryModule: React.FC<MediaLibraryModuleProps> = ({
               onChange={(e) => setUploadCategory(e.target.value as MediaItem['category'])}
               className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900"
             >
-              <option value="memories">Memories Gallery</option>
+              <option value="memories">Memories Gallery 1</option>
+              <option value="memories_2">Memories Gallery 2</option>
               <option value="hero">Hero & Backdrops</option>
               <option value="celebration">Gift & Celebration</option>
               <option value="music">Background Music</option>
@@ -193,18 +194,28 @@ export const MediaLibraryModule: React.FC<MediaLibraryModuleProps> = ({
       {/* Filter & Search */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap gap-1.5">
-          {(['all', 'memories', 'hero', 'celebration', 'music', 'assets'] as const).map((cat) => (
+          {(
+            [
+              { id: 'all', label: 'All' },
+              { id: 'memories', label: 'Gallery 1' },
+              { id: 'memories_2', label: 'Gallery 2' },
+              { id: 'hero', label: 'Hero' },
+              { id: 'celebration', label: 'Celebration' },
+              { id: 'music', label: 'Music' },
+              { id: 'assets', label: 'Assets' },
+            ] as const
+          ).map((cat) => (
             <button
-              key={cat}
+              key={cat.id}
               type="button"
-              onClick={() => setCategoryFilter(cat)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium capitalize transition ${
-                categoryFilter === cat
+              onClick={() => setCategoryFilter(cat.id)}
+              className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                categoryFilter === cat.id
                   ? 'bg-slate-900 text-white'
                   : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
               }`}
             >
-              {cat}
+              {cat.label}
             </button>
           ))}
         </div>
@@ -303,7 +314,8 @@ export const MediaLibraryModule: React.FC<MediaLibraryModuleProps> = ({
                     }
                     className="rounded-md border border-slate-200 bg-white px-2 py-1.5 text-xs text-slate-700"
                   >
-                    <option value="memories">Memories</option>
+                    <option value="memories">Gallery 1</option>
+                    <option value="memories_2">Gallery 2</option>
                     <option value="hero">Hero</option>
                     <option value="celebration">Celebration</option>
                     <option value="music">Music</option>

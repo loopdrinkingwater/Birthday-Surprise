@@ -28,14 +28,14 @@ interface SectionManagerModuleProps {
 }
 
 const SECTION_TYPE_LABELS: Record<SectionType, string> = {
-  welcome: 'Stage 1: Welcome Screen',
-  password: 'Stage 2: Secret Password',
-  gift_reveal: 'Stage 3: Gift Reveal',
-  celebration: 'Stage 4: Birthday Celebration',
-  love_letter: 'Stage 5: Love Letter',
-  gallery: 'Stage 6: Memories Gallery',
-  final_surprise: 'Stage 7: Final Surprise',
-  video_surprise: 'Stage 8: Video Surprise Page',
+  welcome: 'Welcome Screen',
+  password: 'Secret Password',
+  gift_reveal: 'Gift Reveal',
+  celebration: 'Birthday Celebration',
+  love_letter: 'Love Letter',
+  gallery: 'Memories Gallery',
+  final_surprise: 'Final Surprise',
+  video_surprise: 'Video Surprise Page',
   custom_text: 'Custom Text Block',
   media_showcase: 'Media Showcase',
   quote_banner: 'Quote Banner',

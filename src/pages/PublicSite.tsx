@@ -7,7 +7,6 @@ import { siteService } from '../services/siteService';
 import { PublicBundleResponse, SiteSection, SiteSnapshot, ThemeConfig } from '../types/builder';
 import { AmbientEffectsCanvas } from '../components/public/AmbientEffectsCanvas';
 import { CustomSectionRenderer } from '../components/public/CustomSectionRenderer';
-import { MusicPlayerBar } from '../components/public/MusicPlayerBar';
 import { StageCelebration } from '../components/public/StageCelebration';
 import { StageFinalSurprise } from '../components/public/StageFinalSurprise';
 import { StageGallery } from '../components/public/StageGallery';
@@ -195,23 +194,6 @@ export const PublicSite: React.FC<PublicSiteProps> = ({
     }
   }, [currentSection?.id, isMusicPlaying, snapshot, volume]);
 
-  const handleToggleMusic = async () => {
-    if (!snapshot) return;
-    if (isMusicPlaying) {
-      audioEngine.stop();
-      setIsMusicPlaying(false);
-    } else {
-      const sectionTrack = currentSection ? snapshot.music.sectionTracks[currentSection.id] : '';
-      const ok = await audioEngine.start(sectionTrack || snapshot.music.trackUrl, volume);
-      setIsMusicPlaying(ok);
-    }
-  };
-
-  const handleVolumeChange = (nextVol: number) => {
-    setVolume(nextVol);
-    audioEngine.setVolume(nextVol);
-  };
-
   const advanceStage = () => {
     if (currentIndex < pageSections.length - 1) {
       setCurrentIndex((prev) => prev + 1);
@@ -220,8 +202,12 @@ export const PublicSite: React.FC<PublicSiteProps> = ({
   };
 
   const handleStart = async () => {
-    if (snapshot?.music.isEnabled && snapshot.music.autoplayPreferred && !isMusicPlaying) {
-      const ok = await audioEngine.start(snapshot.music.trackUrl, volume);
+    if (snapshot?.music.isEnabled && !isMusicPlaying) {
+      const nextSection = pageSections[1];
+      const nextTrack =
+        (nextSection && snapshot.music.sectionTracks[nextSection.id]) ||
+        snapshot.music.trackUrl;
+      const ok = await audioEngine.start(nextTrack, volume);
       setIsMusicPlaying(ok);
     }
     advanceStage();
@@ -321,9 +307,6 @@ export const PublicSite: React.FC<PublicSiteProps> = ({
             section={section}
             theme={activeTheme}
             nickname={snapshot.settings.nickname}
-            musicEnabled={snapshot.music.isEnabled}
-            isMusicPlaying={isMusicPlaying}
-            onToggleMusic={() => void handleToggleMusic()}
             onStart={() => void handleStart()}
           />
         );
@@ -403,15 +386,13 @@ export const PublicSite: React.FC<PublicSiteProps> = ({
           />
         );
       case 'final_surprise': {
-        const videoStageIdx = pageSections.findIndex(
-          (s, idx) => idx > currentIndex && s.sectionType === 'video_surprise'
-        );
+        const nextStage = pageSections[currentIndex + 1];
         return (
           <StageFinalSurprise
             section={section}
             theme={activeTheme}
             nickname={snapshot.settings.nickname}
-            hasNextVideoStage={videoStageIdx !== -1}
+            nextStageType={nextStage?.sectionType}
             onRevealKeepsake={() => {
               setConfettiTrigger((c) => c + 1);
               audioEngine.playCelebrationChime(
@@ -419,12 +400,7 @@ export const PublicSite: React.FC<PublicSiteProps> = ({
                 snapshot.music.celebrationSfxUrl
               );
             }}
-            onNextVideo={() => {
-              if (videoStageIdx !== -1) {
-                setCurrentIndex(videoStageIdx);
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }
-            }}
+            onNextStage={nextStage ? advanceStage : undefined}
             onReplay={() => {
               setCurrentIndex(0);
               window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -643,14 +619,6 @@ export const PublicSite: React.FC<PublicSiteProps> = ({
           })}
         </nav>
       )}
-
-      {/* Floating Music Control */}
-      <MusicPlayerBar
-        music={{ ...snapshot.music, volume }}
-        isPlaying={isMusicPlaying}
-        onTogglePlay={() => void handleToggleMusic()}
-        onVolumeChange={handleVolumeChange}
-      />
     </div>
   );
 };

@@ -1,14 +1,14 @@
 import React, { useState } from 'react';
-import { Heart, PlayCircle, RotateCcw } from 'lucide-react';
+import { ArrowRight, Heart, PlayCircle, RotateCcw } from 'lucide-react';
 import { SiteSection, ThemeConfig } from '../../types/builder';
 
 interface StageFinalSurpriseProps {
   section: SiteSection;
   theme: ThemeConfig;
   nickname: string;
-  hasNextVideoStage?: boolean;
+  nextStageType?: SiteSection['sectionType'];
   onRevealKeepsake: () => void;
-  onNextVideo?: () => void;
+  onNextStage?: () => void;
   onReplay: () => void;
 }
 
@@ -16,9 +16,9 @@ export const StageFinalSurprise: React.FC<StageFinalSurpriseProps> = ({
   section,
   theme,
   nickname,
-  hasNextVideoStage = false,
+  nextStageType,
   onRevealKeepsake,
-  onNextVideo,
+  onNextStage,
   onReplay,
 }) => {
   const [revealed, setRevealed] = useState(false);
@@ -64,27 +64,6 @@ export const StageFinalSurprise: React.FC<StageFinalSurpriseProps> = ({
           {section.subtitle}
         </p>
 
-        {spotlightVid ? (
-          <div
-            className="mb-8 w-full max-w-xl overflow-hidden border border-white/15 shadow-2xl"
-            style={{ borderRadius: theme.borderRadius }}
-          >
-            <video src={spotlightVid} controls playsInline className="w-full" />
-          </div>
-        ) : spotlightImg ? (
-          <div
-            className="mb-8 aspect-[4/3] w-full max-w-md overflow-hidden border border-white/15 shadow-2xl"
-            style={{ borderRadius: theme.borderRadius }}
-          >
-            <img
-              src={spotlightImg}
-              alt={`Birthday keepsake for ${nickname}`}
-              referrerPolicy="no-referrer"
-              className="h-full w-full object-cover"
-            />
-          </div>
-        ) : null}
-
         {!revealed ? (
           <button
             type="button"
@@ -104,27 +83,50 @@ export const StageFinalSurprise: React.FC<StageFinalSurpriseProps> = ({
             <span>{section.buttonText || 'Open Final Keepsake'}</span>
           </button>
         ) : (
-          <div
-            className="animate-fade-in-up w-full max-w-lg border border-white/20 bg-white/10 p-6 backdrop-blur-lg sm:p-8"
-            style={{ borderRadius: theme.borderRadius }}
-          >
-            <h3
-              className="mb-2 text-2xl font-semibold"
-              style={{ fontFamily: `"${theme.fontFamily}", serif`, color: theme.accentColor }}
+          <div className="animate-fade-in-up flex w-full flex-col items-center">
+            {spotlightVid ? (
+              <div
+                className="mb-8 w-full max-w-xl overflow-hidden border border-white/15 shadow-2xl"
+                style={{ borderRadius: theme.borderRadius }}
+              >
+                <video src={spotlightVid} controls playsInline className="w-full" />
+              </div>
+            ) : spotlightImg ? (
+              <div
+                className="mb-8 w-full max-w-md overflow-hidden border border-white/15 shadow-2xl"
+                style={{ borderRadius: theme.borderRadius }}
+              >
+                <img
+                  src={spotlightImg}
+                  alt={`Birthday keepsake for ${nickname}`}
+                  referrerPolicy="no-referrer"
+                  className="block h-auto w-full"
+                />
+              </div>
+            ) : null}
+
+            <div
+              className="w-full max-w-lg border border-white/20 bg-white/10 p-6 backdrop-blur-lg sm:p-8"
+              style={{ borderRadius: theme.borderRadius }}
             >
-              {section.config.hiddenTitle || 'One More Thing'}
-            </h3>
-            <p className="text-sm leading-relaxed opacity-95 sm:text-base">
-              {section.config.hiddenMessage ||
-                `Happy Birthday, ${nickname}. May every year ahead bring you boundless joy.`}
-            </p>
+              <h3
+                className="mb-2 text-2xl font-semibold"
+                style={{ fontFamily: `"${theme.fontFamily}", serif`, color: theme.accentColor }}
+              >
+                {section.config.hiddenTitle || 'One More Thing'}
+              </h3>
+              <p className="text-sm leading-relaxed opacity-95 sm:text-base">
+                {section.config.hiddenMessage ||
+                  `Happy Birthday, ${nickname}. May every year ahead bring you boundless joy.`}
+              </p>
+            </div>
           </div>
         )}
 
-        {hasNextVideoStage && onNextVideo ? (
+        {nextStageType && onNextStage ? (
           <button
             type="button"
-            onClick={onNextVideo}
+            onClick={onNextStage}
             className="mt-8 inline-flex min-h-[46px] items-center gap-2.5 border border-white/25 bg-white/10 px-7 py-3 text-sm font-semibold text-white shadow-lg backdrop-blur-md transition hover:scale-[1.02] hover:bg-white/20 active:scale-[0.98] whitespace-nowrap shrink-0"
             style={{
               borderRadius:
@@ -135,8 +137,17 @@ export const StageFinalSurprise: React.FC<StageFinalSurpriseProps> = ({
                   : theme.borderRadius,
             }}
           >
-            <PlayCircle className="h-4 w-4" style={{ color: theme.accentColor }} />
-            <span>{section.config.videoButtonText || 'Watch Special Video'}</span>
+            {nextStageType === 'video_surprise' ? (
+              <>
+                <PlayCircle className="h-4 w-4" style={{ color: theme.accentColor }} />
+                <span>{section.config.videoButtonText || 'Watch Special Video'}</span>
+              </>
+            ) : (
+              <>
+                <span>{section.config.nextStageButtonText || 'More Memories'}</span>
+                <ArrowRight className="h-4 w-4" style={{ color: theme.accentColor }} />
+              </>
+            )}
           </button>
         ) : (
           <button
