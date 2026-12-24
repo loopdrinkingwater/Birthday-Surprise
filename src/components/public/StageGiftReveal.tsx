@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { ArrowRight, Gift } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ArrowRight, Gift, Sparkles } from 'lucide-react';
 import { SiteSection, ThemeConfig } from '../../types/builder';
 
 interface StageGiftRevealProps {
@@ -17,19 +17,47 @@ export const StageGiftReveal: React.FC<StageGiftRevealProps> = ({
   onOpened,
   onNext,
 }) => {
-  const [opened, setOpened] = useState(false);
+  const [stage, setStage] = useState<'closed' | 'unfolding' | 'revealed'>('closed');
+
+  useEffect(() => {
+    if (stage !== 'unfolding') return;
+    const timer = window.setTimeout(() => {
+      setStage('revealed');
+    }, 850);
+    return () => window.clearTimeout(timer);
+  }, [stage]);
 
   const handleOpen = () => {
-    if (opened) return;
-    setOpened(true);
+    if (stage !== 'closed') return;
+    setStage('unfolding');
     onOpened();
   };
 
   const giftImg = section.config.giftImageUrl || '';
+  const openGiftButtonText = section.config.openGiftButtonText || 'Tap To Open Gift';
   const revealedHeading = section.config.revealedHeading || `For You, ${nickname}`;
   const revealedText =
     section.config.revealedText ||
     'Every moment with you deserves to be celebrated with light, warmth, and wonder.';
+
+  const renderGiftSurface = () =>
+    giftImg ? (
+      <img
+        src={giftImg}
+        alt="Velvet birthday gift box"
+        referrerPolicy="no-referrer"
+        className="h-full w-full object-cover"
+      />
+    ) : (
+      <div
+        className="flex h-full w-full items-center justify-center"
+        style={{
+          background: `radial-gradient(circle at top, ${theme.primaryColor}, ${theme.secondaryColor})`,
+        }}
+      >
+        <Gift className="h-20 w-20 text-white" />
+      </div>
+    );
 
   return (
     <section
@@ -43,59 +71,118 @@ export const StageGiftReveal: React.FC<StageGiftRevealProps> = ({
       }}
     >
       <div className="relative z-20 mx-auto flex max-w-2xl flex-col items-center text-center">
-        {!opened ? (
+        {stage !== 'revealed' ? (
           <div className="animate-fade-in-up flex flex-col items-center">
             <p
-              className="mb-3 text-xs font-medium tracking-[0.2em] uppercase opacity-80"
+              className={`mb-3 text-xs font-medium tracking-[0.2em] uppercase transition-opacity duration-500 ${
+                stage === 'unfolding' ? 'opacity-0' : 'opacity-80'
+              }`}
               style={{ color: theme.accentColor }}
             >
               A Keepsake Awaits
             </p>
             <h2
-              className="mb-3 text-3xl font-semibold sm:text-5xl"
+              className={`mb-3 text-3xl font-semibold transition-all duration-500 sm:text-5xl ${
+                stage === 'unfolding' ? 'scale-95 opacity-0' : 'opacity-100'
+              }`}
               style={{ fontFamily: `"${theme.fontFamily}", serif` }}
             >
               {section.title}
             </h2>
-            <p className="mb-10 max-w-md text-sm opacity-85 sm:text-base">{section.subtitle}</p>
+            <p
+              className={`mb-10 max-w-md text-sm transition-opacity duration-500 sm:text-base ${
+                stage === 'unfolding' ? 'opacity-0' : 'opacity-85'
+              }`}
+            >
+              {section.subtitle}
+            </p>
 
             <button
               type="button"
               onClick={handleOpen}
+              disabled={stage !== 'closed'}
               aria-label="Open birthday gift box"
               className="group relative flex flex-col items-center focus-visible:outline-2 focus-visible:outline-white"
             >
               <div
-                className="animate-glow-pulse absolute -inset-6 rounded-full opacity-40 blur-2xl transition duration-500 group-hover:opacity-70"
+                className={`animate-glow-pulse absolute -inset-6 rounded-full blur-2xl transition duration-500 ${
+                  stage === 'unfolding'
+                    ? 'scale-125 opacity-85'
+                    : 'opacity-40 group-hover:opacity-70'
+                }`}
                 style={{ backgroundColor: theme.primaryColor }}
               />
+
+              {/* Gift Container with Center Split-Fold Halves */}
               <div
-                className="animate-gift-wiggle relative h-52 w-52 overflow-hidden border border-white/20 shadow-2xl transition duration-300 group-hover:scale-105 sm:h-64 sm:w-64"
-                style={{ borderRadius: theme.borderRadius }}
+                className={`relative h-64 w-64 sm:h-80 sm:w-80 ${
+                  stage === 'closed'
+                    ? 'animate-gift-wiggle transition duration-300 group-hover:scale-105'
+                    : ''
+                }`}
+                style={{ perspective: '1100px' }}
               >
-                {giftImg ? (
-                  <img
-                    src={giftImg}
-                    alt="Velvet birthday gift box"
-                    referrerPolicy="no-referrer"
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
+                {/* Inner Glowing Surprise Core revealed as halves fold apart */}
+                <div
+                  className={`absolute inset-0 flex flex-col items-center justify-center border border-white/25 bg-black/55 p-4 backdrop-blur-md transition-opacity duration-300 ${
+                    stage === 'unfolding' ? 'animate-gift-inner-reveal opacity-100' : 'opacity-0'
+                  }`}
+                  style={{ borderRadius: theme.borderRadius }}
+                >
                   <div
-                    className="flex h-full w-full items-center justify-center"
-                    style={{
-                      background: `radial-gradient(circle at top, ${theme.primaryColor}, ${theme.secondaryColor})`,
-                    }}
+                    className="mb-3 flex h-14 w-14 items-center justify-center rounded-full shadow-lg"
+                    style={{ backgroundColor: theme.primaryColor }}
                   >
-                    <Gift className="h-20 w-20 text-white" />
+                    <Sparkles className="h-7 w-7 text-white" />
                   </div>
-                )}
+                  <p
+                    className="text-lg font-semibold text-white"
+                    style={{ fontFamily: `"${theme.fontFamily}", serif` }}
+                  >
+                    {revealedHeading}
+                  </p>
+                </div>
+
+                {/* Left Half Door (folds left from center) */}
+                <div
+                  className={`absolute inset-y-0 left-0 w-1/2 overflow-hidden border-y border-l border-white/20 shadow-2xl ${
+                    stage === 'unfolding' ? 'animate-gift-fold-left' : ''
+                  }`}
+                  style={{
+                    borderTopLeftRadius: theme.borderRadius,
+                    borderBottomLeftRadius: theme.borderRadius,
+                  }}
+                >
+                  <div className="absolute inset-y-0 left-0 w-[200%]">
+                    {renderGiftSurface()}
+                  </div>
+                  <div className="pointer-events-none absolute inset-y-0 right-0 w-px bg-white/30" />
+                </div>
+
+                {/* Right Half Door (folds right from center) */}
+                <div
+                  className={`absolute inset-y-0 right-0 w-1/2 overflow-hidden border-y border-r border-white/20 shadow-2xl ${
+                    stage === 'unfolding' ? 'animate-gift-fold-right' : ''
+                  }`}
+                  style={{
+                    borderTopRightRadius: theme.borderRadius,
+                    borderBottomRightRadius: theme.borderRadius,
+                  }}
+                >
+                  <div className="absolute inset-y-0 right-0 w-[200%]">
+                    {renderGiftSurface()}
+                  </div>
+                  <div className="pointer-events-none absolute inset-y-0 left-0 w-px bg-white/30" />
+                </div>
               </div>
+
               <span
-                className="mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-full border border-white/25 bg-white/10 px-6 py-2.5 text-sm font-medium text-white backdrop-blur-md transition group-hover:bg-white/20"
+                className={`mt-6 inline-flex min-h-[44px] items-center gap-2 rounded-full border border-white/25 bg-white/10 px-6 py-2.5 text-sm font-medium text-white backdrop-blur-md transition duration-300 group-hover:bg-white/20 ${
+                  stage === 'unfolding' ? 'scale-90 opacity-0' : 'opacity-100'
+                }`}
               >
                 <Gift className="h-4 w-4" />
-                <span>Tap To Open Gift</span>
+                <span>{openGiftButtonText}</span>
               </span>
             </button>
           </div>

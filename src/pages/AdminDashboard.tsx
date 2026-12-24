@@ -17,6 +17,7 @@ import { PublishModal, VersionHistoryModal } from '../components/admin/PublishAn
 import { SectionManagerModule } from '../components/admin/SectionManagerModule';
 import { SecurityPrivacyModule } from '../components/admin/SecurityPrivacyModule';
 import { ThemeEditorModule } from '../components/admin/ThemeEditorModule';
+import { WishesModule } from '../components/admin/WishesModule';
 
 interface AdminDashboardProps {
   user: AdminUser;
@@ -181,6 +182,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onSignedOu
         onOpenPublish={() => setShowPublishModal(true)}
         onOpenVersions={() => setShowVersionsModal(true)}
         onSignOut={() => void handleSignOut()}
+        wishCount={state.birthdayWishes.length}
       >
         {activeModule === 'overview' && (
           <OverviewModule
@@ -283,6 +285,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onSignedOu
                 ...prev,
                 mediaLibrary: prev.mediaLibrary.filter((m) => m.id !== id),
               }))
+            }
+            onNotify={notify}
+          />
+        )}
+
+        {activeModule === 'wishes' && (
+          <WishesModule
+            state={state}
+            onUpdateWishes={(wishes) =>
+              setState((prev) => (prev ? { ...prev, birthdayWishes: wishes } : prev))
             }
             onNotify={notify}
           />

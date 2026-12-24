@@ -123,6 +123,51 @@
   }
 }
 
+@keyframes giftFoldLeft {
+  0% {
+    transform: perspective(1000px) rotateY(0deg) translateX(0);
+    opacity: 1;
+  }
+  70% {
+    transform: perspective(1000px) rotateY(-102deg) translateX(-18%);
+    opacity: 0.92;
+  }
+  100% {
+    transform: perspective(1000px) rotateY(-120deg) translateX(-32%);
+    opacity: 0;
+  }
+}
+
+@keyframes giftFoldRight {
+  0% {
+    transform: perspective(1000px) rotateY(0deg) translateX(0);
+    opacity: 1;
+  }
+  70% {
+    transform: perspective(1000px) rotateY(102deg) translateX(18%);
+    opacity: 0.92;
+  }
+  100% {
+    transform: perspective(1000px) rotateY(120deg) translateX(32%);
+    opacity: 0;
+  }
+}
+
+@keyframes giftInnerReveal {
+  0% {
+    opacity: 0;
+    transform: scale(0.76);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 .animate-float-slow {
   animation: floatSlow 6s ease-in-out infinite;
 }
@@ -164,6 +209,22 @@
   animation: starTwinkle 2.2s ease-in-out infinite;
 }
 
+.animate-gift-fold-left {
+  transform-origin: left center;
+  backface-visibility: hidden;
+  animation: giftFoldLeft 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-gift-fold-right {
+  transform-origin: right center;
+  backface-visibility: hidden;
+  animation: giftFoldRight 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-gift-inner-reveal {
+  animation: giftInnerReveal 0.75s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-float-slow,
   .animate-glow-pulse,
@@ -172,7 +233,10 @@
   .animate-fade-in-up,
   .animate-wish-reveal,
   .animate-wish-shimmer,
-  .animate-star-twinkle {
+  .animate-star-twinkle,
+  .animate-gift-fold-left,
+  .animate-gift-fold-right,
+  .animate-gift-inner-reveal {
     animation: none !important;
     transition: none !important;
   }

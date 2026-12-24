@@ -4,6 +4,7 @@ import {
   ExternalLink,
   Eye,
   FileText,
+  Heart,
   Image as ImageIcon,
   Layers,
   Lock,
@@ -171,6 +172,24 @@ export const OverviewModule: React.FC<OverviewModuleProps> = ({
               <div>
                 <p className="text-sm font-medium text-slate-900">Secret PIN & Access</p>
                 <p className="text-xs text-slate-500">Manage stage 2 password gate</p>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigate('wishes')}
+              className="flex items-start gap-3 rounded-lg border border-slate-200 p-3.5 text-left transition hover:border-rose-300 hover:bg-rose-50/40"
+            >
+              <Heart className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+              <div>
+                <p className="text-sm font-medium text-slate-900">
+                  Birthday Wishes ({state.birthdayWishes.length})
+                </p>
+                <p className="text-xs text-slate-500">
+                  {state.birthdayWishes[0]
+                    ? `"${state.birthdayWishes[0].wishText.slice(0, 38)}${state.birthdayWishes[0].wishText.length > 38 ? '…' : ''}"`
+                    : 'Read wishes submitted on the cake stage'}
+                </p>
               </div>
             </button>
           </div>

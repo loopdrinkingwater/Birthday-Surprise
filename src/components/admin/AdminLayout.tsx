@@ -5,6 +5,7 @@ import {
   Eye,
   FileText,
   Globe,
+  Heart,
   History,
   Image as ImageIcon,
   Layers,
@@ -33,6 +34,7 @@ export type AdminModuleKey =
   | 'sections'
   | 'content'
   | 'media'
+  | 'wishes'
   | 'music'
   | 'animations'
   | 'security'
@@ -54,6 +56,7 @@ interface AdminLayoutProps {
   onOpenPublish: () => void;
   onOpenVersions: () => void;
   onSignOut: () => void;
+  wishCount?: number;
   children: React.ReactNode;
 }
 
@@ -64,6 +67,7 @@ const NAV_ITEMS: { key: AdminModuleKey; label: string; icon: React.FC<{ classNam
   { key: 'sections', label: 'Section Manager', icon: Layers },
   { key: 'content', label: 'Content Editor', icon: Type },
   { key: 'media', label: 'Media Library', icon: ImageIcon },
+  { key: 'wishes', label: 'Birthday Wishes', icon: Heart },
   { key: 'music', label: 'Music & Sound', icon: Music },
   { key: 'animations', label: 'Animations', icon: Sparkles },
   { key: 'security', label: 'Password & Privacy', icon: Lock },
@@ -86,6 +90,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   onOpenPublish,
   onOpenVersions,
   onSignOut,
+  wishCount = 0,
   children,
 }) => {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
@@ -147,7 +152,14 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
             >
               <Icon className="h-4 w-4 shrink-0" />
               {(!sidebarCollapsed || isMobile) && (
-                <span className="truncate">{item.label}</span>
+                <span className="flex flex-1 items-center justify-between gap-2 truncate">
+                  <span className="truncate">{item.label}</span>
+                  {item.key === 'wishes' && wishCount > 0 && (
+                    <span className="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-rose-700">
+                      {wishCount}
+                    </span>
+                  )}
+                </span>
               )}
             </button>
           );

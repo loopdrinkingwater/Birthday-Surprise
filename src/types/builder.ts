@@ -109,6 +109,7 @@ export interface SectionConfig {
   errorMessage?: string;
   // Gift Reveal
   giftImageUrl?: string;
+  openGiftButtonText?: string;
   revealedHeading?: string;
   revealedText?: string;
   // Celebration
@@ -242,6 +243,13 @@ export interface ActivityLog {
   createdAt: string;
 }
 
+export interface BirthdayWish {
+  id: string;
+  wishText: string;
+  senderName: string;
+  createdAt: string;
+}
+
 export interface SiteSnapshot {
   settings: WebsiteSettings;
   themes: ThemeConfig[];
@@ -256,6 +264,7 @@ export interface BuilderState extends SiteSnapshot {
   securityMeta: SecurityMeta;
   publishedVersions: PublishedVersion[];
   activityLogs: ActivityLog[];
+  birthdayWishes: BirthdayWish[];
 }
 
 export interface PublicBundleResponse {

@@ -371,6 +371,16 @@ export const PublicSite: React.FC<PublicSiteProps> = ({
                 snapshot.music.celebrationSfxUrl
               );
             }}
+            onSubmitWish={async (wishText) => {
+              if (previewSnapshot) {
+                return { error: null };
+              }
+              const res = await siteService.submitBirthdayWish(
+                wishText,
+                snapshot.settings.nickname || snapshot.settings.personFullName
+              );
+              return { error: res.error };
+            }}
             onNext={advanceStage}
           />
         );

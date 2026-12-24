@@ -281,6 +281,7 @@ export function createDefaultBuilderState(): BuilderState {
         styleConfig: { textAlign: 'center' as const },
         config: {
           giftImageUrl: GIFT_IMAGE,
+          openGiftButtonText: 'Tap To Open Gift',
           revealedHeading: 'For You, Always',
           revealedText:
             'Every moment with you deserves to be celebrated with light, warmth, and wonder.',
@@ -664,5 +665,6 @@ export function createDefaultBuilderState(): BuilderState {
         createdAt: now,
       },
     ],
+    birthdayWishes: [],
   };
 }

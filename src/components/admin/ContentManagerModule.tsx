@@ -265,6 +265,18 @@ export const ContentManagerModule: React.FC<ContentManagerModuleProps> = ({
               <>
                 <div>
                   <label className="mb-1.5 block text-xs font-medium text-slate-700">
+                    Open Gift Button Label
+                  </label>
+                  <input
+                    type="text"
+                    value={section.config.openGiftButtonText ?? 'Tap To Open Gift'}
+                    onChange={(e) => updateConfig({ openGiftButtonText: e.target.value })}
+                    placeholder="Tap To Open Gift"
+                    className="w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-slate-700">
                     Revealed Heading
                   </label>
                   <input

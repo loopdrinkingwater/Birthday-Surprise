@@ -3,6 +3,7 @@ import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import {
   ActivityLog,
   AnimationSetting,
+  BirthdayWish,
   BuilderState,
   MediaItem,
   MusicSettings,
@@ -20,6 +21,17 @@ const LOCAL_DRAFT_KEY = 'bsb_local_draft_state_v1';
 const LOCAL_PUBLISHED_KEY = 'bsb_local_published_bundle_v1';
 const LOCAL_PIN_HASH_KEY = 'bsb_local_pin_digest_v1';
 const LOCAL_VIDEO_STAGE_MIGRATED_KEY = 'bsb_migrated_video_stage_v1';
+const LOCAL_WISHES_KEY = 'bsb_local_birthday_wishes_v1';
+
+function loadLocalWishes(): BirthdayWish[] {
+  try {
+    const raw = localStorage.getItem(LOCAL_WISHES_KEY);
+    if (raw) return JSON.parse(raw) as BirthdayWish[];
+  } catch {
+    // ignore
+  }
+  return [];
+}
 
 function ensureVideoStageInSections(sections: SiteSection[]): SiteSection[] {
   if (sections.some((s) => s.sectionType === 'video_surprise')) {
@@ -260,6 +272,7 @@ function loadLocalDraft(): BuilderState {
         localStorage.setItem(LOCAL_DRAFT_KEY, JSON.stringify(parsed));
         localStorage.setItem(LOCAL_VIDEO_STAGE_MIGRATED_KEY, '1');
       }
+      parsed.birthdayWishes = loadLocalWishes();
       return parsed;
     }
   } catch {
@@ -389,6 +402,7 @@ export const siteService = {
       secRes,
       versionsRes,
       logsRes,
+      wishesRes,
     ] = await Promise.all([
       supabase.from('website_settings').select('*').limit(1).maybeSingle(),
       supabase.from('themes').select('*').order('created_at', { ascending: true }),
@@ -408,6 +422,7 @@ export const siteService = {
         .maybeSingle(),
       supabase.from('published_versions').select('*').order('published_at', { ascending: false }).limit(20),
       supabase.from('activity_logs').select('*').order('created_at', { ascending: false }).limit(30),
+      supabase.from('birthday_wishes').select('*').order('created_at', { ascending: false }).limit(100),
     ]);
 
     const defaults = createDefaultBuilderState();
@@ -466,6 +481,15 @@ export const siteService = {
       createdAt: l.created_at,
     }));
 
+    const birthdayWishes: BirthdayWish[] = wishesRes.error || !wishesRes.data
+      ? []
+      : wishesRes.data.map((w) => ({
+          id: String(w.id),
+          wishText: String(w.wish_text || ''),
+          senderName: String(w.sender_name || ''),
+          createdAt: String(w.created_at || new Date().toISOString()),
+        }));
+
     return {
       settings,
       themes,
@@ -477,6 +501,7 @@ export const siteService = {
       securityMeta,
       publishedVersions,
       activityLogs,
+      birthdayWishes,
     };
   },
 
@@ -847,5 +872,90 @@ export const siteService = {
       return { error: error.message };
     }
     return { error: null };
+  },
+
+  async submitBirthdayWish(
+    wishText: string,
+    senderName = ''
+  ): Promise<{ wish: BirthdayWish | null; error: string | null }> {
+    const clean = wishText.trim();
+    if (!clean) {
+      return { wish: null, error: 'Please write your birthday wish first.' };
+    }
+
+    if (!isSupabaseConfigured || !supabase) {
+      const wish: BirthdayWish = {
+        id: `wish-${Date.now()}`,
+        wishText: clean,
+        senderName: senderName.trim(),
+        createdAt: new Date().toISOString(),
+      };
+      const existing = loadLocalWishes();
+      try {
+        localStorage.setItem(LOCAL_WISHES_KEY, JSON.stringify([wish, ...existing]));
+      } catch {
+        // ignore storage quota
+      }
+      return { wish, error: null };
+    }
+
+    const { data, error } = await supabase.rpc('submit_birthday_wish', {
+      p_wish_text: clean,
+      p_sender_name: senderName.trim(),
+    });
+    if (error) {
+      return { wish: null, error: error.message };
+    }
+
+    return {
+      wish: {
+        id: String(data || crypto.randomUUID()),
+        wishText: clean,
+        senderName: senderName.trim(),
+        createdAt: new Date().toISOString(),
+      },
+      error: null,
+    };
+  },
+
+  async fetchBirthdayWishes(): Promise<{ wishes: BirthdayWish[]; error: string | null }> {
+    if (!isSupabaseConfigured || !supabase) {
+      return { wishes: loadLocalWishes(), error: null };
+    }
+
+    const { data, error } = await supabase
+      .from('birthday_wishes')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(100);
+
+    if (error) {
+      return { wishes: [], error: error.message };
+    }
+
+    return {
+      wishes: (data || []).map((w) => ({
+        id: String(w.id),
+        wishText: String(w.wish_text || ''),
+        senderName: String(w.sender_name || ''),
+        createdAt: String(w.created_at || new Date().toISOString()),
+      })),
+      error: null,
+    };
+  },
+
+  async deleteBirthdayWish(id: string): Promise<{ error: string | null }> {
+    if (!isSupabaseConfigured || !supabase) {
+      const next = loadLocalWishes().filter((w) => w.id !== id);
+      try {
+        localStorage.setItem(LOCAL_WISHES_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return { error: null };
+    }
+
+    const { error } = await supabase.from('birthday_wishes').delete().eq('id', id);
+    return { error: error ? error.message : null };
   },
 };
