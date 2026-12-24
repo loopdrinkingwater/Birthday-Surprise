@@ -150,7 +150,7 @@ export const GeneralSettingsModule: React.FC<GeneralSettingsModuleProps> = ({
 
           <div className="sm:col-span-2">
             <MediaPickerField
-              label="Website Logo"
+              label="Website Logo (Top-left badge on live site)"
               value={s.logoUrl}
               accept="image"
               bucket="website-assets"
@@ -164,7 +164,7 @@ export const GeneralSettingsModule: React.FC<GeneralSettingsModuleProps> = ({
 
           <div className="sm:col-span-2">
             <MediaPickerField
-              label="Favicon"
+              label="Favicon (Small browser tab icon)"
               value={s.faviconUrl}
               accept="image"
               bucket="website-assets"
@@ -178,7 +178,7 @@ export const GeneralSettingsModule: React.FC<GeneralSettingsModuleProps> = ({
 
           <div className="sm:col-span-2">
             <MediaPickerField
-              label="Social Sharing Image"
+              label="Social Sharing Image (Link preview when shared on WhatsApp / Facebook)"
               value={s.socialImageUrl}
               accept="image"
               bucket="website-assets"
@@ -188,6 +188,9 @@ export const GeneralSettingsModule: React.FC<GeneralSettingsModuleProps> = ({
               onAddMedia={onAddMedia}
               onNotify={onNotify}
             />
+            <p className="mt-2 text-[11px] text-slate-500">
+              Note: To change stage backgrounds, gift box, or gallery photos, go to <strong>Content Editor</strong> or <strong>Media Library</strong>, then click <strong>Publish</strong> at the top right.
+            </p>
           </div>
         </div>
       </div>

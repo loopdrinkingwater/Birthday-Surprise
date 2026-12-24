@@ -146,10 +146,41 @@ export const PublicSite: React.FC<PublicSiteProps> = ({
     setCurrentIndex(0);
   }, [activePage?.id]);
 
-  // Update document SEO title & meta dynamically
+  // Update document SEO title, favicon, & OpenGraph meta dynamically
   useEffect(() => {
     if (!snapshot || previewSnapshot) return;
-    document.title = snapshot.settings.seoTitle || snapshot.settings.websiteTitle;
+    const { seoTitle, websiteTitle, seoDescription, websiteDescription, faviconUrl, ogImageUrl, socialImageUrl } =
+      snapshot.settings;
+
+    document.title = seoTitle || websiteTitle;
+
+    if (faviconUrl) {
+      let iconLink = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+      if (!iconLink) {
+        iconLink = document.createElement('link');
+        iconLink.rel = 'icon';
+        document.head.appendChild(iconLink);
+      }
+      iconLink.href = faviconUrl;
+    }
+
+    const desc = seoDescription || websiteDescription;
+    if (desc) {
+      document.querySelector('meta[name="description"]')?.setAttribute('content', desc);
+      document.querySelector('meta[property="og:description"]')?.setAttribute('content', desc);
+    }
+    document.querySelector('meta[property="og:title"]')?.setAttribute('content', seoTitle || websiteTitle);
+
+    const shareImg = ogImageUrl || socialImageUrl;
+    if (shareImg) {
+      let ogImg = document.querySelector<HTMLMetaElement>('meta[property="og:image"]');
+      if (!ogImg) {
+        ogImg = document.createElement('meta');
+        ogImg.setAttribute('property', 'og:image');
+        document.head.appendChild(ogImg);
+      }
+      ogImg.content = shareImg;
+    }
   }, [snapshot, previewSnapshot]);
 
   const currentSection = pageSections[Math.min(currentIndex, Math.max(0, pageSections.length - 1))];
@@ -489,10 +520,18 @@ export const PublicSite: React.FC<PublicSiteProps> = ({
         <header className="fixed inset-x-0 top-0 z-40 flex items-center justify-between gap-4 border-b border-white/10 bg-black/45 px-5 py-3 text-white backdrop-blur-md">
           <Link
             to="/"
-            className="truncate text-sm font-semibold tracking-tight whitespace-nowrap shrink-0"
+            className="flex items-center gap-2.5 truncate text-sm font-semibold tracking-tight whitespace-nowrap shrink-0"
             style={{ fontFamily: `"${activeTheme.fontFamily}", serif` }}
           >
-            {snapshot.settings.nickname}
+            {snapshot.settings.logoUrl && (
+              <img
+                src={snapshot.settings.logoUrl}
+                alt={snapshot.settings.websiteTitle}
+                referrerPolicy="no-referrer"
+                className="h-7 w-7 rounded-full object-cover border border-white/20"
+              />
+            )}
+            <span>{snapshot.settings.nickname}</span>
           </Link>
 
           <nav className="flex items-center gap-4 overflow-x-auto text-xs font-medium">
@@ -520,16 +559,34 @@ export const PublicSite: React.FC<PublicSiteProps> = ({
         </header>
       )}
 
-      {/* Subtle stage progress dots + quick Studio link on desktop corner */}
+      {/* Subtle top corner Brand Logo + Studio link on single-page live view */}
       {!previewSnapshot && visiblePages.length <= 1 && !isDraftPreview && (
-        <Link
-          to="/admin"
-          aria-label="Open Admin Studio"
-          className="fixed right-4 top-4 z-40 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/40 px-3.5 py-1.5 text-xs font-medium text-white/80 backdrop-blur-md transition hover:bg-black/70 hover:text-white"
-        >
-          <Settings className="h-3.5 w-3.5" />
-          <span>Studio</span>
-        </Link>
+        <>
+          {snapshot.settings.logoUrl && (
+            <Link
+              to="/"
+              className="fixed left-4 top-4 z-40 inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/40 p-1.5 pr-3.5 text-xs font-medium text-white/90 backdrop-blur-md transition hover:bg-black/65"
+            >
+              <img
+                src={snapshot.settings.logoUrl}
+                alt={snapshot.settings.websiteTitle}
+                referrerPolicy="no-referrer"
+                className="h-7 w-7 rounded-full object-cover"
+              />
+              <span style={{ fontFamily: `"${activeTheme.fontFamily}", serif` }}>
+                {snapshot.settings.nickname}
+              </span>
+            </Link>
+          )}
+          <Link
+            to="/admin"
+            aria-label="Open Admin Studio"
+            className="fixed right-4 top-4 z-40 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/40 px-3.5 py-1.5 text-xs font-medium text-white/80 backdrop-blur-md transition hover:bg-black/70 hover:text-white"
+          >
+            <Settings className="h-3.5 w-3.5" />
+            <span>Studio</span>
+          </Link>
+        </>
       )}
 
       {/* Active Stage Content */}
