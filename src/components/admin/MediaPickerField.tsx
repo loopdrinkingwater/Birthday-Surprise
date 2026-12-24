@@ -21,7 +21,7 @@ export const MediaPickerField: React.FC<MediaPickerFieldProps> = ({
   value,
   accept,
   bucket,
-  category = 'memories',
+  category = 'assets',
   mediaLibrary,
   placeholder = 'Paste URL or upload from device...',
   onChange,

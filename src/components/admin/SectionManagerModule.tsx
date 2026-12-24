@@ -499,7 +499,7 @@ export const SectionManagerModule: React.FC<SectionManagerModuleProps> = ({
                         value={editingSection.config.spotlightImageUrl || ''}
                         accept="image"
                         bucket="birthday-images"
-                        category="memories"
+                        category="celebration"
                         mediaLibrary={state.mediaLibrary}
                         onChange={(url) =>
                           updateEditing({
@@ -516,7 +516,7 @@ export const SectionManagerModule: React.FC<SectionManagerModuleProps> = ({
                         value={editingSection.config.spotlightVideoUrl || ''}
                         accept="video"
                         bucket="birthday-videos"
-                        category="memories"
+                        category="celebration"
                         mediaLibrary={state.mediaLibrary}
                         onChange={(url) =>
                           updateEditing({
@@ -538,7 +538,7 @@ export const SectionManagerModule: React.FC<SectionManagerModuleProps> = ({
                         value={editingSection.config.videoUrl || ''}
                         accept="video"
                         bucket="birthday-videos"
-                        category="memories"
+                        category="celebration"
                         mediaLibrary={state.mediaLibrary}
                         onChange={(url) =>
                           updateEditing({
@@ -555,7 +555,7 @@ export const SectionManagerModule: React.FC<SectionManagerModuleProps> = ({
                         value={editingSection.config.videoPosterUrl || ''}
                         accept="image"
                         bucket="birthday-images"
-                        category="memories"
+                        category="celebration"
                         mediaLibrary={state.mediaLibrary}
                         onChange={(url) =>
                           updateEditing({
@@ -611,7 +611,7 @@ export const SectionManagerModule: React.FC<SectionManagerModuleProps> = ({
                         label="Section Photo or Video"
                         value={editingSection.config.mediaUrl || ''}
                         accept="media"
-                        category="memories"
+                        category="celebration"
                         mediaLibrary={state.mediaLibrary}
                         onChange={(url, uploaded) => {
                           const inferredKind =

@@ -33,18 +33,7 @@ export const StageGallery: React.FC<StageGalleryProps> = ({
     )
     .sort(compareMediaOrder);
 
-  const fallbackItems =
-    galleryItems.length > 0
-      ? galleryItems
-      : targetCategory === 'memories'
-      ? mediaItems
-          .filter(
-            (m) =>
-              (m.mediaType === 'image' || m.mediaType === 'video') &&
-              m.category !== 'memories_2'
-          )
-          .sort(compareMediaOrder)
-      : [];
+  const fallbackItems = galleryItems;
 
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [brokenIds, setBrokenIds] = useState<Record<string, boolean>>({});

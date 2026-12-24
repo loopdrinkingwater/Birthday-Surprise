@@ -120,44 +120,44 @@ export const StageFinalSurprise: React.FC<StageFinalSurpriseProps> = ({
                   `Happy Birthday, ${nickname}. May every year ahead bring you boundless joy.`}
               </p>
             </div>
-          </div>
-        )}
 
-        {nextStageType && onNextStage ? (
-          <button
-            type="button"
-            onClick={onNextStage}
-            className="mt-8 inline-flex min-h-[46px] items-center gap-2.5 border border-white/25 bg-white/10 px-7 py-3 text-sm font-semibold text-white shadow-lg backdrop-blur-md transition hover:scale-[1.02] hover:bg-white/20 active:scale-[0.98] whitespace-nowrap shrink-0"
-            style={{
-              borderRadius:
-                theme.buttonStyle === 'pill'
-                  ? '9999px'
-                  : theme.buttonStyle === 'sharp'
-                  ? '4px'
-                  : theme.borderRadius,
-            }}
-          >
-            {nextStageType === 'video_surprise' ? (
-              <>
-                <PlayCircle className="h-4 w-4" style={{ color: theme.accentColor }} />
-                <span>{section.config.videoButtonText || 'Watch Special Video'}</span>
-              </>
+            {nextStageType && onNextStage ? (
+              <button
+                type="button"
+                onClick={onNextStage}
+                className="mt-8 inline-flex min-h-[46px] items-center gap-2.5 border border-white/25 bg-white/10 px-7 py-3 text-sm font-semibold text-white shadow-lg backdrop-blur-md transition hover:scale-[1.02] hover:bg-white/20 active:scale-[0.98] whitespace-nowrap shrink-0"
+                style={{
+                  borderRadius:
+                    theme.buttonStyle === 'pill'
+                      ? '9999px'
+                      : theme.buttonStyle === 'sharp'
+                      ? '4px'
+                      : theme.borderRadius,
+                }}
+              >
+                {nextStageType === 'video_surprise' ? (
+                  <>
+                    <PlayCircle className="h-4 w-4" style={{ color: theme.accentColor }} />
+                    <span>{section.config.videoButtonText || 'Watch Special Video'}</span>
+                  </>
+                ) : (
+                  <>
+                    <span>{section.config.nextStageButtonText || 'More Memories'}</span>
+                    <ArrowRight className="h-4 w-4" style={{ color: theme.accentColor }} />
+                  </>
+                )}
+              </button>
             ) : (
-              <>
-                <span>{section.config.nextStageButtonText || 'More Memories'}</span>
-                <ArrowRight className="h-4 w-4" style={{ color: theme.accentColor }} />
-              </>
+              <button
+                type="button"
+                onClick={onReplay}
+                className="mt-8 inline-flex min-h-[40px] items-center gap-2 text-xs font-medium opacity-70 transition hover:opacity-100"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>Replay From Beginning</span>
+              </button>
             )}
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={onReplay}
-            className="mt-8 inline-flex min-h-[40px] items-center gap-2 text-xs font-medium opacity-70 transition hover:opacity-100"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            <span>Replay From Beginning</span>
-          </button>
+          </div>
         )}
       </div>
     </section>

@@ -484,7 +484,7 @@ export const ContentManagerModule: React.FC<ContentManagerModuleProps> = ({
                     value={section.config.spotlightImageUrl || ''}
                     accept="image"
                     bucket="birthday-images"
-                    category="memories"
+                    category="celebration"
                     mediaLibrary={state.mediaLibrary}
                     onChange={(url) => updateConfig({ spotlightImageUrl: url })}
                     onAddMedia={onAddMedia}
@@ -497,7 +497,7 @@ export const ContentManagerModule: React.FC<ContentManagerModuleProps> = ({
                     value={section.config.spotlightVideoUrl || ''}
                     accept="video"
                     bucket="birthday-videos"
-                    category="memories"
+                    category="celebration"
                     mediaLibrary={state.mediaLibrary}
                     onChange={(url) => updateConfig({ spotlightVideoUrl: url })}
                     onAddMedia={onAddMedia}
@@ -659,7 +659,7 @@ export const ContentManagerModule: React.FC<ContentManagerModuleProps> = ({
                     value={section.config.videoUrl || ''}
                     accept="video"
                     bucket="birthday-videos"
-                    category="memories"
+                    category="celebration"
                     mediaLibrary={state.mediaLibrary}
                     onChange={(url) => updateConfig({ videoUrl: url })}
                     onAddMedia={onAddMedia}
@@ -672,7 +672,7 @@ export const ContentManagerModule: React.FC<ContentManagerModuleProps> = ({
                     value={section.config.videoPosterUrl || ''}
                     accept="image"
                     bucket="birthday-images"
-                    category="memories"
+                    category="celebration"
                     mediaLibrary={state.mediaLibrary}
                     onChange={(url) => updateConfig({ videoPosterUrl: url })}
                     onAddMedia={onAddMedia}
