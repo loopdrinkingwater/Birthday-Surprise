@@ -237,7 +237,13 @@ function normalizeSnapshot(raw: Record<string, unknown>): SiteSnapshot {
   const music = raw.music ? mapMusic(raw.music as Record<string, unknown>) : defaults.music;
 
   const mediaLibrary = Array.isArray(raw.mediaLibrary)
-    ? (raw.mediaLibrary as Record<string, unknown>[]).map(mapMedia).sort((a, b) => a.sortOrder - b.sortOrder)
+    ? (raw.mediaLibrary as Record<string, unknown>[])
+        .map(mapMedia)
+        .sort(
+          (a, b) =>
+            a.sortOrder - b.sortOrder ||
+            (Date.parse(a.createdAt || '') || 0) - (Date.parse(b.createdAt || '') || 0)
+        )
     : defaults.mediaLibrary;
 
   return { settings, themes, pages, sections, animations, music, mediaLibrary };
@@ -390,7 +396,11 @@ export const siteService = {
       supabase.from('sections').select('*').order('sort_order', { ascending: true }),
       supabase.from('animations').select('*').order('animation_key', { ascending: true }),
       supabase.from('music_settings').select('*').limit(1).maybeSingle(),
-      supabase.from('media_library').select('*').order('sort_order', { ascending: true }),
+      supabase
+        .from('media_library')
+        .select('*')
+        .order('sort_order', { ascending: true })
+        .order('created_at', { ascending: true }),
       supabase
         .from('security_settings')
         .select('password_protection_enabled, access_method, public_access_mode, session_timeout_minutes')

@@ -147,6 +147,14 @@ export const storageService = {
     const { data: urlData } = supabase.storage.from(bucket).getPublicUrl(storagePath);
     const publicUrl = urlData.publicUrl;
 
+    const { data: maxRow } = await supabase
+      .from('media_library')
+      .select('sort_order')
+      .order('sort_order', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const nextSortOrder = (typeof maxRow?.sort_order === 'number' ? maxRow.sort_order : -1) + 1;
+
     const { data: inserted, error: dbError } = await supabase
       .from('media_library')
       .insert({
@@ -163,7 +171,7 @@ export const storageService = {
         memory_date: memoryDate,
         description,
         used_in: [],
-        sort_order: 0,
+        sort_order: nextSortOrder,
       })
       .select()
       .single();

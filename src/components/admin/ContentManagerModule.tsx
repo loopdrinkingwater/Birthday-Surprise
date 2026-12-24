@@ -70,7 +70,11 @@ export const ContentManagerModule: React.FC<ContentManagerModuleProps> = ({
 
   const galleryItems = state.mediaLibrary
     .filter((m) => m.mediaType === 'image' || m.mediaType === 'video')
-    .sort((a, b) => a.sortOrder - b.sortOrder);
+    .sort(
+      (a, b) =>
+        a.sortOrder - b.sortOrder ||
+        (Date.parse(a.createdAt || '') || 0) - (Date.parse(b.createdAt || '') || 0)
+    );
 
   return (
     <div className="space-y-6">

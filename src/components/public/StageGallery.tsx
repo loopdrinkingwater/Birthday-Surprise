@@ -9,6 +9,14 @@ interface StageGalleryProps {
   onNext: () => void;
 }
 
+function compareMediaOrder(a: MediaItem, b: MediaItem): number {
+  const sortDiff = (a.sortOrder ?? 0) - (b.sortOrder ?? 0);
+  if (sortDiff !== 0) return sortDiff;
+  const timeA = Date.parse(a.createdAt || '') || 0;
+  const timeB = Date.parse(b.createdAt || '') || 0;
+  return timeA - timeB;
+}
+
 export const StageGallery: React.FC<StageGalleryProps> = ({
   section,
   theme,
@@ -17,15 +25,40 @@ export const StageGallery: React.FC<StageGalleryProps> = ({
 }) => {
   const galleryItems = mediaItems
     .filter((m) => (m.mediaType === 'image' || m.mediaType === 'video') && m.category === 'memories')
-    .sort((a, b) => a.sortOrder - b.sortOrder);
+    .sort(compareMediaOrder);
 
   const fallbackItems =
     galleryItems.length > 0
       ? galleryItems
-      : mediaItems.filter((m) => m.mediaType === 'image' || m.mediaType === 'video');
+      : mediaItems
+          .filter((m) => m.mediaType === 'image' || m.mediaType === 'video')
+          .sort(compareMediaOrder);
 
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [brokenIds, setBrokenIds] = useState<Record<string, boolean>>({});
+  const [viewportCols, setViewportCols] = useState<number>(() => {
+    if (typeof window === 'undefined') return 3;
+    if (window.innerWidth < 640) return 1;
+    if (window.innerWidth < 1024) return 2;
+    return 3;
+  });
+
+  const maxDesktopCols = section.config.columns || 3;
+
+  useEffect(() => {
+    const updateCols = () => {
+      if (window.innerWidth < 640) {
+        setViewportCols(1);
+      } else if (window.innerWidth < 1024) {
+        setViewportCols(Math.min(2, maxDesktopCols));
+      } else {
+        setViewportCols(maxDesktopCols);
+      }
+    };
+    updateCols();
+    window.addEventListener('resize', updateCols);
+    return () => window.removeEventListener('resize', updateCols);
+  }, [maxDesktopCols]);
 
   useEffect(() => {
     if (lightboxIndex === null) return;
@@ -46,13 +79,24 @@ export const StageGallery: React.FC<StageGalleryProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [lightboxIndex, fallbackItems.length]);
 
-  const cols = section.config.columns || 3;
-  const gridColsClass =
-    cols === 2
-      ? 'grid-cols-1 sm:grid-cols-2'
-      : cols === 4
-      ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-4'
-      : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3';
+  const activeColCount = Math.max(1, Math.min(viewportCols, fallbackItems.length || 1));
+
+  const distributedColumns = Array.from(
+    { length: activeColCount },
+    () => [] as { item: MediaItem; idx: number }[]
+  );
+  fallbackItems.forEach((item, idx) => {
+    distributedColumns[idx % activeColCount].push({ item, idx });
+  });
+
+  const gridWrapperClass =
+    activeColCount === 1
+      ? 'mx-auto max-w-xl grid grid-cols-1 gap-6 items-start'
+      : activeColCount === 2
+      ? 'mx-auto max-w-5xl grid grid-cols-2 gap-6 items-start'
+      : activeColCount === 4
+      ? 'grid grid-cols-4 gap-6 items-start'
+      : 'grid grid-cols-3 gap-6 items-start';
 
   const activeItem = lightboxIndex !== null ? fallbackItems[lightboxIndex] : null;
 
@@ -93,65 +137,69 @@ export const StageGallery: React.FC<StageGalleryProps> = ({
             </p>
           </div>
         ) : (
-          <div className={`grid gap-6 ${gridColsClass}`}>
-            {fallbackItems.map((item, idx) => (
-              <article
-                key={item.id}
-                className="group overflow-hidden border border-white/15 bg-black/30 backdrop-blur-sm transition duration-300 hover:-translate-y-1"
-                style={{ borderRadius: theme.borderRadius }}
-              >
-                <button
-                  type="button"
-                  onClick={() => setLightboxIndex(idx)}
-                  aria-label={`View ${item.caption || item.originalName}`}
-                  className="relative block aspect-[4/3] w-full overflow-hidden bg-black/40 text-left focus-visible:outline-2 focus-visible:outline-white"
-                >
-                  {item.mediaType === 'video' ? (
-                    <div className="relative h-full w-full">
-                      <video
-                        src={item.publicUrl}
-                        preload="metadata"
-                        muted
-                        playsInline
-                        className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-                      />
-                      <span className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-black/60 text-white">
-                        <Film className="h-4 w-4" />
-                      </span>
-                    </div>
-                  ) : brokenIds[item.id] ? (
-                    <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-white/5 to-white/10 p-4 text-center">
-                      <ImageIcon className="mb-2 h-7 w-7 opacity-50" />
-                      <span className="text-xs opacity-75">{item.caption || item.originalName}</span>
-                    </div>
-                  ) : (
-                    <img
-                      src={item.publicUrl}
-                      alt={item.caption || item.originalName}
-                      loading="lazy"
-                      referrerPolicy="no-referrer"
-                      onError={() => setBrokenIds((prev) => ({ ...prev, [item.id]: true }))}
-                      className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-                    />
-                  )}
-                </button>
+          <div className={gridWrapperClass}>
+            {distributedColumns.map((col, colIdx) => (
+              <div key={colIdx} className="flex flex-col gap-6">
+                {col.map(({ item, idx }) => (
+                  <article
+                    key={item.id}
+                    className="group overflow-hidden border border-white/15 bg-black/30 backdrop-blur-sm transition duration-300 hover:-translate-y-1"
+                    style={{ borderRadius: theme.borderRadius }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setLightboxIndex(idx)}
+                      aria-label={`View ${item.caption || item.originalName}`}
+                      className="relative block w-full overflow-hidden bg-black/40 text-left focus-visible:outline-2 focus-visible:outline-white"
+                    >
+                      {item.mediaType === 'video' ? (
+                        <div className="relative w-full">
+                          <video
+                            src={item.publicUrl}
+                            preload="metadata"
+                            muted
+                            playsInline
+                            className="block h-auto w-full transition duration-500 group-hover:scale-[1.03]"
+                          />
+                          <span className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-black/60 text-white">
+                            <Film className="h-4 w-4" />
+                          </span>
+                        </div>
+                      ) : brokenIds[item.id] ? (
+                        <div className="flex aspect-[4/3] w-full flex-col items-center justify-center bg-gradient-to-br from-white/5 to-white/10 p-4 text-center">
+                          <ImageIcon className="mb-2 h-7 w-7 opacity-50" />
+                          <span className="text-xs opacity-75">{item.caption || item.originalName}</span>
+                        </div>
+                      ) : (
+                        <img
+                          src={item.publicUrl}
+                          alt={item.caption || item.originalName}
+                          loading="lazy"
+                          referrerPolicy="no-referrer"
+                          onError={() => setBrokenIds((prev) => ({ ...prev, [item.id]: true }))}
+                          className="block h-auto w-full transition duration-500 group-hover:scale-[1.03]"
+                        />
+                      )}
+                    </button>
 
-                <div className="p-4 sm:p-5">
-                  <div className="mb-1 flex items-center justify-between gap-2">
-                    <h3 className="truncate text-base font-semibold">
-                      {item.caption || item.originalName}
-                    </h3>
-                  </div>
-                  {item.memoryDate && (
-                    <p className="mb-2 text-xs opacity-65">{item.memoryDate}</p>
-                  )}
-                  {item.description && (
-                    <p className="line-clamp-3 text-sm leading-relaxed opacity-85">
-                      {item.description}
-                    </p>
-                  )}
-                </div>
-              </article>
+                    <div className="p-4 sm:p-5">
+                      <div className="mb-1 flex items-center justify-between gap-2">
+                        <h3 className="truncate text-base font-semibold">
+                          {item.caption || item.originalName}
+                        </h3>
+                      </div>
+                      {item.memoryDate && (
+                        <p className="mb-2 text-xs opacity-65">{item.memoryDate}</p>
+                      )}
+                      {item.description && (
+                        <p className="line-clamp-3 text-sm leading-relaxed opacity-85">
+                          {item.description}
+                        </p>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </div>
             ))}
           </div>
         )}

@@ -240,7 +240,8 @@ begin
   update public.security_settings
   set pin_hash = crypt(trim(p_new_pin), gen_salt('bf', 10)),
       updated_by = auth.uid(),
-      updated_at = now();
+      updated_at = now()
+  where id is not null;
 
   insert into public.activity_logs (actor_id, actor_email, action, entity_type, details)
   values (
@@ -360,7 +361,7 @@ begin
     'contentBlocks', coalesce((select jsonb_agg(to_jsonb(cb) order by cb.sort_order) from public.content_blocks cb), '[]'::jsonb),
     'animations', coalesce((select jsonb_agg(to_jsonb(a)) from public.animations a), '[]'::jsonb),
     'music', (select to_jsonb(m) from public.music_settings m limit 1),
-    'mediaLibrary', coalesce((select jsonb_agg(to_jsonb(ml) order by ml.sort_order) from public.media_library ml), '[]'::jsonb)
+    'mediaLibrary', coalesce((select jsonb_agg(to_jsonb(ml) order by ml.sort_order asc, ml.created_at asc) from public.media_library ml), '[]'::jsonb)
   );
 
   update public.published_versions set is_current = false where is_current = true;
@@ -374,7 +375,8 @@ begin
       website_status = 'published',
       has_unpublished_changes = false,
       updated_by = auth.uid(),
-      updated_at = now();
+      updated_at = now()
+  where id is not null;
 
   insert into public.activity_logs (actor_id, actor_email, action, entity_type, entity_id, details)
   values (

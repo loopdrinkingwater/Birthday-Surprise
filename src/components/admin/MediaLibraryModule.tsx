@@ -94,17 +94,22 @@ export const MediaLibraryModule: React.FC<MediaLibraryModuleProps> = ({
     onNotify('Media file deleted.', 'success');
   };
 
-  const moveMedia = (index: number, dir: -1 | 1) => {
-    const sorted = [...state.mediaLibrary].sort((a, b) => a.sortOrder - b.sortOrder);
+  const sortChronologically = (a: MediaItem, b: MediaItem) =>
+    a.sortOrder - b.sortOrder ||
+    (Date.parse(a.createdAt || '') || 0) - (Date.parse(b.createdAt || '') || 0);
+
+  const moveMedia = (itemId: string, dir: -1 | 1) => {
+    const sorted = [...state.mediaLibrary].sort(sortChronologically);
+    const index = sorted.findIndex((m) => m.id === itemId);
     const targetIdx = index + dir;
-    if (targetIdx < 0 || targetIdx >= sorted.length) return;
+    if (index === -1 || targetIdx < 0 || targetIdx >= sorted.length) return;
     const [moved] = sorted.splice(index, 1);
     sorted.splice(targetIdx, 0, moved);
     onReorderMedia(sorted.map((m, idx) => ({ ...m, sortOrder: idx })));
   };
 
   const filtered = [...state.mediaLibrary]
-    .sort((a, b) => a.sortOrder - b.sortOrder)
+    .sort(sortChronologically)
     .filter((item) => {
       const matchesCategory = categoryFilter === 'all' || item.category === categoryFilter;
       const q = search.trim().toLowerCase();
@@ -231,7 +236,7 @@ export const MediaLibraryModule: React.FC<MediaLibraryModuleProps> = ({
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((item, idx) => (
+          {filtered.map((item) => (
             <div
               key={item.id}
               className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white"
@@ -316,7 +321,7 @@ export const MediaLibraryModule: React.FC<MediaLibraryModuleProps> = ({
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
-                      onClick={() => moveMedia(idx, -1)}
+                      onClick={() => moveMedia(item.id, -1)}
                       aria-label="Move item up"
                       className="flex h-8 w-8 items-center justify-center rounded border border-slate-200 text-slate-600 hover:bg-slate-50"
                     >
@@ -324,7 +329,7 @@ export const MediaLibraryModule: React.FC<MediaLibraryModuleProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={() => moveMedia(idx, 1)}
+                      onClick={() => moveMedia(item.id, 1)}
                       aria-label="Move item down"
                       className="flex h-8 w-8 items-center justify-center rounded border border-slate-200 text-slate-600 hover:bg-slate-50"
                     >
