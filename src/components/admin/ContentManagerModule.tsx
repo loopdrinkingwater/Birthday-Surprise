@@ -1,12 +1,15 @@
 import React, { useRef, useState } from 'react';
-import { Upload } from 'lucide-react';
+import { Music, Play, RotateCcw, Scissors, Square, Upload } from 'lucide-react';
+import { audioEngine } from '../../lib/audioEngine';
 import { storageService } from '../../services/storageService';
-import { BuilderState, MediaItem, SiteSection } from '../../types/builder';
+import { BuilderState, MediaItem, MusicSettings, SiteSection } from '../../types/builder';
+import { AudioTrimModal } from './AudioTrimModal';
 import { MediaPickerField } from './MediaPickerField';
 
 interface ContentManagerModuleProps {
   state: BuilderState;
   onUpdateSections: (sections: SiteSection[]) => void;
+  onUpdateMusic: (patch: Partial<MusicSettings>) => void;
   onUpdateMediaItem: (item: MediaItem) => void;
   onAddMedia: (item: MediaItem) => void;
   onNotify: (msg: string, type: 'success' | 'error') => void;
@@ -15,17 +18,24 @@ interface ContentManagerModuleProps {
 export const ContentManagerModule: React.FC<ContentManagerModuleProps> = ({
   state,
   onUpdateSections,
+  onUpdateMusic,
   onUpdateMediaItem,
   onAddMedia,
   onNotify,
 }) => {
   const sortedSections = [...state.sections].sort((a, b) => a.sortOrder - b.sortOrder);
+  const audioFiles = state.mediaLibrary.filter((item) => item.mediaType === 'audio');
 
   const [selectedSectionId, setSelectedSectionId] = useState<string>(
     sortedSections[0]?.id || ''
   );
   const [uploadingGallery, setUploadingGallery] = useState(false);
+  const [previewAudioId, setPreviewAudioId] = useState<string | null>(null);
+  const [trimSource, setTrimSource] = useState<File | { url: string; fileName: string } | null>(
+    null
+  );
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
+  const stageAudioInputRef = useRef<HTMLInputElement | null>(null);
 
   const section =
     sortedSections.find((s) => s.id === selectedSectionId) || sortedSections[0];
@@ -151,6 +161,32 @@ export const ContentManagerModule: React.FC<ContentManagerModuleProps> = ({
               </button>
             </div>
           )}
+          {section.config?.stageVariant === 'proposal' && (
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3.5">
+              <div>
+                <p className="text-xs font-semibold text-slate-900">
+                  Proposal Question Page Status
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  Shown after Watch Special Video. Clicking &ldquo;No&rdquo; runs away; clicking &ldquo;Yes&rdquo; triggers the celebration animation.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const nextActive = !(section.isEnabled && section.isVisible);
+                  updateSection({ isEnabled: nextActive, isVisible: nextActive });
+                }}
+                className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition whitespace-nowrap shrink-0 ${
+                  section.isEnabled && section.isVisible
+                    ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                    : 'bg-slate-200 text-slate-700 hover:bg-slate-300'
+                }`}
+              >
+                {section.isEnabled && section.isVisible ? 'Active (Click to Turn Off)' : 'Inactive (Click to Turn On)'}
+              </button>
+            </div>
+          )}
           {section.sectionType === 'video_surprise' && (
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3.5">
               <div>
@@ -158,7 +194,7 @@ export const ContentManagerModule: React.FC<ContentManagerModuleProps> = ({
                   Video Surprise Page Status
                 </p>
                 <p className="text-[11px] text-slate-500">
-                  When Active, your celebration ends on this special video page. When Inactive, the journey ends at the previous stage.
+                  When Active, this special video page plays before the final stage.
                 </p>
               </div>
               <button
@@ -691,6 +727,82 @@ export const ContentManagerModule: React.FC<ContentManagerModuleProps> = ({
                     Automatically pause background music when the video starts playing
                   </label>
                 </div>
+                {(() => {
+                  const proposalSec = state.sections.find(
+                    (s) => s.config?.stageVariant === 'proposal' && s.pageId === section.pageId
+                  );
+                  const isProposalActive = Boolean(
+                    proposalSec && proposalSec.isEnabled && proposalSec.isVisible
+                  );
+                  if (!isProposalActive) return null;
+                  return (
+                    <div className="sm:col-span-2">
+                      <label className="mb-1.5 block text-xs font-medium text-slate-700">
+                        Next Stage Button Label (Opens Proposal Page)
+                      </label>
+                      <input
+                        type="text"
+                        value={section.config.nextStageButtonText ?? 'One Last Question'}
+                        onChange={(e) => updateConfig({ nextStageButtonText: e.target.value })}
+                        placeholder="One Last Question"
+                        className="w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900"
+                      />
+                    </div>
+                  );
+                })()}
+              </>
+            )}
+
+            {section.config?.stageVariant === 'proposal' && (
+              <>
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-slate-700">
+                    Yes Button Label
+                  </label>
+                  <input
+                    type="text"
+                    value={section.config.proposalYesText ?? 'Yes, Forever!'}
+                    onChange={(e) => updateConfig({ proposalYesText: e.target.value })}
+                    placeholder="Yes, Forever!"
+                    className="w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-slate-700">
+                    No Button Label (Runs Away)
+                  </label>
+                  <input
+                    type="text"
+                    value={section.config.proposalNoText ?? 'No'}
+                    onChange={(e) => updateConfig({ proposalNoText: e.target.value })}
+                    placeholder="No"
+                    className="w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1.5 block text-xs font-medium text-slate-700">
+                    Celebration Heading (After Clicking Yes)
+                  </label>
+                  <input
+                    type="text"
+                    value={section.config.proposalAcceptedTitle ?? 'Forever Starts Now!'}
+                    onChange={(e) => updateConfig({ proposalAcceptedTitle: e.target.value })}
+                    placeholder="Forever Starts Now!"
+                    className="w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1.5 block text-xs font-medium text-slate-700">
+                    Celebration Message (After Clicking Yes)
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={section.config.proposalAcceptedMessage ?? ''}
+                    onChange={(e) => updateConfig({ proposalAcceptedMessage: e.target.value })}
+                    placeholder="Write what appears right after she clicks Yes..."
+                    className="w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900"
+                  />
+                </div>
               </>
             )}
 
@@ -775,6 +887,135 @@ export const ContentManagerModule: React.FC<ContentManagerModuleProps> = ({
                 )}
               </div>
             )}
+
+            {/* Per-Stage Background Music Override & Trimmer */}
+            {(() => {
+              const assignedUrl = state.music.sectionTracks[section.id] || '';
+              const isMuted = assignedUrl === '__mute__';
+              const isCustom = Boolean(assignedUrl && !isMuted);
+
+              return (
+                <div className="sm:col-span-2 rounded-lg border border-slate-200 bg-slate-50 p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Music className="h-4 w-4 text-rose-600" />
+                      <div>
+                        <p className="text-xs font-semibold text-slate-900">
+                          Stage Background Music (Optional Custom Song &amp; Trimmer)
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          Play a specific trimmed song just on this stage, or leave as Default Track.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      aria-label={`Background song for ${section.title}`}
+                      value={assignedUrl}
+                      onChange={(e) =>
+                        onUpdateMusic({
+                          sectionTracks: {
+                            ...state.music.sectionTracks,
+                            [section.id]: e.target.value,
+                          },
+                        })
+                      }
+                      className="min-w-[200px] flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800"
+                    >
+                      <option value="">Use Default Background Track</option>
+                      <option value="__mute__">Mute Music on This Stage</option>
+                      {audioFiles.map((a) => (
+                        <option key={a.id} value={a.publicUrl}>
+                          {a.caption || a.originalName}
+                        </option>
+                      ))}
+                    </select>
+
+                    <input
+                      ref={stageAudioInputRef}
+                      type="file"
+                      accept="audio/*"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (stageAudioInputRef.current) stageAudioInputRef.current.value = '';
+                        if (file) setTrimSource(file);
+                      }}
+                      className="hidden"
+                    />
+
+                    <button
+                      type="button"
+                      onClick={() => stageAudioInputRef.current?.click()}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 text-xs font-semibold text-white transition hover:bg-slate-800 whitespace-nowrap shrink-0"
+                    >
+                      <Scissors className="h-3.5 w-3.5" />
+                      <span>Upload &amp; Trim Song</span>
+                    </button>
+
+                    {isCustom && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (previewAudioId === section.id) {
+                              audioEngine.stop();
+                              setPreviewAudioId(null);
+                            } else {
+                              void audioEngine.start(assignedUrl, state.music.volume).then((ok) => {
+                                setPreviewAudioId(ok ? section.id : null);
+                              });
+                            }
+                          }}
+                          title="Preview stage song"
+                          className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-700 hover:bg-slate-50"
+                        >
+                          {previewAudioId === section.id ? (
+                            <Square className="h-3.5 w-3.5 text-rose-600" />
+                          ) : (
+                            <Play className="h-3.5 w-3.5 text-rose-600" />
+                          )}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setTrimSource({
+                              url: assignedUrl,
+                              fileName:
+                                audioFiles.find((a) => a.publicUrl === assignedUrl)?.caption ||
+                                section.title ||
+                                'stage_song',
+                            })
+                          }
+                          title="Re-trim this song"
+                          className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-700 hover:bg-slate-50"
+                        >
+                          <Scissors className="h-3.5 w-3.5 text-rose-600" />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onUpdateMusic({
+                              sectionTracks: {
+                                ...state.music.sectionTracks,
+                                [section.id]: '',
+                              },
+                            })
+                          }
+                          title="Reset to default track"
+                          className="inline-flex h-9 items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 text-xs text-rose-700 hover:bg-rose-50"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         </div>
       )}
@@ -865,6 +1106,35 @@ export const ContentManagerModule: React.FC<ContentManagerModuleProps> = ({
             )}
           </div>
         </div>
+      )}
+
+      {trimSource && section && (
+        <AudioTrimModal
+          source={trimSource}
+          targetLabel={section.title || section.sectionType}
+          onConfirmUpload={async (fileToUpload, titleLabel) => {
+            const res = await storageService.uploadMedia({
+              file: fileToUpload,
+              bucket: 'birthday-audio',
+              category: 'music',
+              caption: titleLabel,
+            });
+            if (res.error || !res.item) {
+              onNotify(res.error || 'Audio upload failed.', 'error');
+              return;
+            }
+            onAddMedia(res.item);
+            onUpdateMusic({
+              sectionTracks: {
+                ...state.music.sectionTracks,
+                [section.id]: res.item.publicUrl,
+              },
+            });
+            onNotify(`Uploaded & set "${res.item.caption}" for ${section.title}.`, 'success');
+            setTrimSource(null);
+          }}
+          onClose={() => setTrimSource(null)}
+        />
       )}
     </div>
   );

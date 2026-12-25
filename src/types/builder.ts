@@ -135,7 +135,12 @@ export interface SectionConfig {
   videoUrl?: string;
   videoPosterUrl?: string;
   autoPauseMusic?: boolean;
-  // Custom sections
+  // Custom / Proposal sections
+  stageVariant?: 'proposal';
+  proposalYesText?: string;
+  proposalNoText?: string;
+  proposalAcceptedTitle?: string;
+  proposalAcceptedMessage?: string;
   bodyContent?: string;
   quoteAuthor?: string;
   mediaUrl?: string;

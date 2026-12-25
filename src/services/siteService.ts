@@ -127,6 +127,67 @@ function ensureBuiltInStages(sections: SiteSection[], useUuid: boolean): SiteSec
     }
   }
 
+  if (!nextSections.some((s) => s.config?.stageVariant === 'proposal')) {
+    const videoSec = nextSections.find((s) => s.sectionType === 'video_surprise');
+    const finalSec = nextSections.find((s) => s.sectionType === 'final_surprise');
+    const targetPageId =
+      videoSec?.pageId || finalSec?.pageId || nextSections[0]?.pageId || '';
+
+    if (targetPageId) {
+      const insertOrder = videoSec
+        ? videoSec.sortOrder + 1
+        : finalSec
+        ? finalSec.sortOrder + 1
+        : nextSections.length;
+
+      nextSections = nextSections.map((s) => {
+        if (s.pageId === targetPageId && s.sortOrder >= insertOrder) {
+          return { ...s, sortOrder: s.sortOrder + 1 };
+        }
+        if (s.sectionType === 'video_surprise') {
+          return {
+            ...s,
+            config: {
+              ...s.config,
+              nextStageButtonText: s.config?.nextStageButtonText || 'One Last Question',
+            },
+          };
+        }
+        return s;
+      });
+
+      nextSections.push({
+        id: useUuid ? crypto.randomUUID() : 'sec-proposal',
+        pageId: targetPageId,
+        sectionType: 'custom_text',
+        title: 'Will You Marry Me?',
+        subtitle:
+          'You are my favorite chapter, my calm, and my forever. Will you spend every tomorrow with me?',
+        sortOrder: insertOrder,
+        isEnabled: true,
+        isVisible: true,
+        layout: 'centered',
+        heightMode: 'screen',
+        backgroundType: 'gradient',
+        backgroundValue: '',
+        backgroundImageUrl: '',
+        backgroundVideoUrl: '',
+        buttonText: 'Replay From Beginning',
+        buttonUrl: '',
+        animationPreset: 'fade-up',
+        styleConfig: { textAlign: 'center' },
+        config: {
+          stageVariant: 'proposal',
+          proposalYesText: 'Yes, Forever!',
+          proposalNoText: 'No',
+          proposalAcceptedTitle: 'Forever Starts Now!',
+          proposalAcceptedMessage:
+            'Thank you for saying yes, Pakhi. Every heartbeat, every dream, and every tomorrow belongs to us.',
+        },
+      });
+    }
+  }
+
   return nextSections.sort((a, b) => a.sortOrder - b.sortOrder);
 }
 
@@ -328,14 +389,15 @@ function loadLocalDraft(): BuilderState {
     const raw = localStorage.getItem(LOCAL_DRAFT_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as BuilderState;
-      const migratedFlag = localStorage.getItem(LOCAL_VIDEO_STAGE_MIGRATED_KEY);
-      if (
-        !migratedFlag ||
-        !parsed.sections?.some(
+      const existingSections = parsed.sections || [];
+      const needsBuiltInStage =
+        !existingSections.some((s) => s.sectionType === 'video_surprise') ||
+        !existingSections.some(
           (s) => s.sectionType === 'gallery' && s.config?.galleryCategory === 'memories_2'
-        )
-      ) {
-        parsed.sections = ensureBuiltInStages(parsed.sections || [], false);
+        ) ||
+        !existingSections.some((s) => s.config?.stageVariant === 'proposal');
+      if (needsBuiltInStage) {
+        parsed.sections = ensureBuiltInStages(existingSections, false);
         localStorage.setItem(LOCAL_DRAFT_KEY, JSON.stringify(parsed));
         localStorage.setItem(LOCAL_VIDEO_STAGE_MIGRATED_KEY, '1');
       }
@@ -370,11 +432,16 @@ export const siteService = {
         const rawPub = localStorage.getItem(LOCAL_PUBLISHED_KEY);
         if (rawPub) {
           const parsedPub = JSON.parse(rawPub) as PublicBundleResponse;
-          if (parsedPub.snapshot && !localStorage.getItem('bsb_migrated_pub_video_v1')) {
-            parsedPub.snapshot.sections = ensureBuiltInStages(
-              parsedPub.snapshot.sections || [],
-              false
-            );
+          const pubSections = parsedPub.snapshot?.sections || [];
+          const needsPubStage =
+            Boolean(parsedPub.snapshot) &&
+            (!pubSections.some((s) => s.sectionType === 'video_surprise') ||
+              !pubSections.some(
+                (s) => s.sectionType === 'gallery' && s.config?.galleryCategory === 'memories_2'
+              ) ||
+              !pubSections.some((s) => s.config?.stageVariant === 'proposal'));
+          if (parsedPub.snapshot && needsPubStage) {
+            parsedPub.snapshot.sections = ensureBuiltInStages(pubSections, false);
             localStorage.setItem(LOCAL_PUBLISHED_KEY, JSON.stringify(parsedPub));
             localStorage.setItem('bsb_migrated_pub_video_v1', '1');
           }

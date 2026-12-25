@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ArrowRight, Flame, Send, Sparkles } from 'lucide-react';
 import { SiteSection, ThemeConfig } from '../../types/builder';
 
@@ -12,6 +12,34 @@ interface StageCelebrationProps {
   onSubmitWish: (wishText: string) => Promise<{ error: string | null }>;
   onNext: () => void;
 }
+
+const TOP_TIER_DRIPS = [
+  { left: '6%', height: 18, width: 14 },
+  { left: '19%', height: 28, width: 13 },
+  { left: '34%', height: 15, width: 15 },
+  { left: '49%', height: 30, width: 14 },
+  { left: '66%', height: 20, width: 13 },
+  { left: '81%', height: 25, width: 14 },
+];
+
+const BOTTOM_TIER_DRIPS = [
+  { left: '5%', height: 22, width: 16 },
+  { left: '17%', height: 34, width: 15 },
+  { left: '30%', height: 18, width: 16 },
+  { left: '44%', height: 36, width: 15 },
+  { left: '59%', height: 24, width: 16 },
+  { left: '73%', height: 32, width: 15 },
+  { left: '86%', height: 20, width: 15 },
+];
+
+const SPRINKLES = [
+  { left: '14%', top: '34%', color: '#fde68a', rot: '-22deg' },
+  { left: '26%', top: '58%', color: '#fb7185', rot: '18deg' },
+  { left: '41%', top: '40%', color: '#93c5fd', rot: '-35deg' },
+  { left: '57%', top: '62%', color: '#f9a8d4', rot: '26deg' },
+  { left: '71%', top: '36%', color: '#fde68a', rot: '-14deg' },
+  { left: '84%', top: '54%', color: '#6ee7b7', rot: '32deg' },
+];
 
 export const StageCelebration: React.FC<StageCelebrationProps> = ({
   section,
@@ -27,13 +55,42 @@ export const StageCelebration: React.FC<StageCelebrationProps> = ({
   const [candlesLit, setCandlesLit] = useState<boolean[]>(
     Array.from({ length: candleCount }, () => true)
   );
+  const [buildStep, setBuildStep] = useState<number>(() => (cakeAnimationEnabled ? 0 : 6));
   const [wishText, setWishText] = useState('');
   const [submittingWish, setSubmittingWish] = useState(false);
   const [wishError, setWishError] = useState('');
   const [wishSubmitted, setWishSubmitted] = useState(false);
 
+  // Choreograph step-by-step cake assembly from stand -> tiers -> icing -> garnish -> candles -> flames
+  useEffect(() => {
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (!cakeAnimationEnabled || prefersReduced) {
+      setBuildStep(6);
+      return;
+    }
+
+    setBuildStep(0);
+    const timers = [
+      window.setTimeout(() => setBuildStep(1), 140), // Cake stand & plate
+      window.setTimeout(() => setBuildStep(2), 620), // Bottom tier + icing drip
+      window.setTimeout(() => setBuildStep(3), 1200), // Top tier + chocolate/cream drip
+      window.setTimeout(() => setBuildStep(4), 1780), // Cream piping, berries & sprinkles
+      window.setTimeout(() => setBuildStep(5), 2200), // Candles drop in
+      window.setTimeout(() => setBuildStep(6), 2780), // Flames ignite
+    ];
+
+    return () => {
+      timers.forEach((t) => clearTimeout(t));
+    };
+  }, [cakeAnimationEnabled]);
+
+  const cakeReady = buildStep >= 6;
+
   const blowCandle = (index: number) => {
-    if (!candlesLit[index] || wishSubmitted) return;
+    if (!cakeReady || !candlesLit[index] || wishSubmitted) return;
     setCandlesLit((prev) => prev.map((lit, i) => (i === index ? false : lit)));
   };
 
@@ -54,6 +111,8 @@ export const StageCelebration: React.FC<StageCelebrationProps> = ({
     setWishSubmitted(true);
     onBlowCandles();
   };
+
+  const hasAnyLitFlame = buildStep >= 6 && candlesLit.some(Boolean);
 
   return (
     <section
@@ -84,77 +143,278 @@ export const StageCelebration: React.FC<StageCelebrationProps> = ({
           {section.title}
         </h2>
 
-        <p className="mb-10 max-w-xl text-base opacity-90 sm:text-xl">{section.subtitle}</p>
+        <p className="mb-8 max-w-xl text-base opacity-90 sm:text-xl">{section.subtitle}</p>
 
-        {/* Custom Interactive Layered Birthday Cake */}
-        <div className="relative mb-8 flex flex-col items-center">
-          {/* Candles row */}
-          <div className="relative z-10 flex items-end justify-center gap-4 sm:gap-6">
-            {candlesLit.map((lit, idx) => (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => blowCandle(idx)}
-                disabled={!lit}
-                aria-label={lit ? `Blow out candle ${idx + 1}` : `Candle ${idx + 1} blown out`}
-                className={`group flex flex-col items-center focus-visible:outline-2 focus-visible:outline-white ${
-                  lit ? 'cursor-pointer' : 'cursor-default'
-                }`}
-              >
-                <div className="relative mb-1 flex h-8 w-6 items-end justify-center">
-                  {lit ? (
-                    <>
-                      <span
-                        className="absolute -inset-2 rounded-full bg-amber-400/35 blur-md"
-                        aria-hidden="true"
-                      />
-                      <span
-                        className={`relative block h-6 w-3.5 rounded-full bg-gradient-to-t from-orange-500 via-amber-300 to-yellow-100 shadow-[0_0_14px_rgba(251,191,36,0.9)] transition-transform group-hover:scale-110 ${
-                          cakeAnimationEnabled ? 'animate-candle-flicker' : ''
-                        }`}
-                        style={{ borderRadius: '50% 50% 50% 50% / 65% 65% 35% 35%' }}
-                      />
-                    </>
-                  ) : (
-                    <span className="h-4 w-0.5 rounded-full bg-white/30" />
-                  )}
-                </div>
-                <div
-                  className="h-10 w-2.5 rounded-t-sm border border-white/20"
+        {/* Realistic Multi-Stage Animated Birthday Cake */}
+        <div
+          className="relative mb-8 flex min-h-[290px] w-full max-w-sm flex-col items-center justify-end sm:min-h-[310px]"
+          aria-live="polite"
+        >
+          {/* Ambient warm candlelight glow across upper cake once ignited */}
+          {hasAnyLitFlame && (
+            <div
+              className="pointer-events-none absolute top-4 h-36 w-64 rounded-full bg-amber-400/20 blur-3xl transition-opacity duration-700"
+              aria-hidden="true"
+            />
+          )}
+
+          {/* Step 5 & 6: Candles + Igniting Flames */}
+          <div className="relative z-30 -mb-1 flex items-end justify-center gap-4 sm:gap-5">
+            {candlesLit.map((lit, idx) => {
+              const showCandle = buildStep >= 5;
+              const showFlame = buildStep >= 6;
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => blowCandle(idx)}
+                  disabled={!cakeReady || !lit}
+                  aria-label={lit ? `Blow out candle ${idx + 1}` : `Candle ${idx + 1} blown out`}
                   style={{
-                    background: `linear-gradient(180deg, #fff1f2, ${theme.primaryColor})`,
+                    visibility: showCandle ? 'visible' : 'hidden',
+                    animationDelay: showCandle ? `${idx * 85}ms` : undefined,
                   }}
-                />
-              </button>
-            ))}
+                  className={`group flex flex-col items-center focus-visible:outline-2 focus-visible:outline-white ${
+                    showCandle ? 'animate-candle-place' : ''
+                  } ${cakeReady && lit ? 'cursor-pointer' : 'cursor-default'}`}
+                >
+                  {/* Flame / Smoke Wisp area */}
+                  <div className="relative mb-0.5 flex h-9 w-6 items-end justify-center">
+                    {showFlame && lit ? (
+                      <div
+                        className="animate-flame-ignite relative flex items-end justify-center"
+                        style={{ animationDelay: `${idx * 70}ms` }}
+                      >
+                        <span
+                          className="absolute -inset-2.5 rounded-full bg-amber-400/40 blur-md"
+                          aria-hidden="true"
+                        />
+                        <span
+                          className={`relative block h-6 w-3.5 bg-gradient-to-t from-orange-500 via-amber-300 to-yellow-100 shadow-[0_0_16px_rgba(251,191,36,0.95)] transition-transform group-hover:scale-115 ${
+                            cakeAnimationEnabled ? 'animate-candle-flicker' : ''
+                          }`}
+                          style={{ borderRadius: '50% 50% 50% 50% / 68% 68% 32% 32%' }}
+                        >
+                          <span
+                            className="absolute bottom-1 left-1/2 h-2.5 w-1.5 -translate-x-1/2 rounded-full bg-white/90"
+                            aria-hidden="true"
+                          />
+                        </span>
+                      </div>
+                    ) : !lit ? (
+                      <div className="relative flex flex-col items-center">
+                        <span
+                          className="animate-smoke-wisp mb-0.5 h-3 w-2 rounded-full bg-white/45 blur-[1.5px]"
+                          aria-hidden="true"
+                        />
+                        <span className="h-2.5 w-0.5 rounded-full bg-neutral-400/80" />
+                      </div>
+                    ) : (
+                      <span className="h-2 w-0.5 rounded-full bg-amber-200/70" />
+                    )}
+                  </div>
+
+                  {/* Striped Wax Candle Body + Holder */}
+                  <div
+                    className="relative h-11 w-3 overflow-hidden rounded-t-sm border border-white/25 shadow-md"
+                    style={{
+                      background: `repeating-linear-gradient(-35deg, #fff1f2 0px, #fff1f2 4px, ${theme.primaryColor} 4px, ${theme.primaryColor} 8px)`,
+                    }}
+                  >
+                    <span className="absolute inset-y-0 left-0 w-1 bg-white/30" />
+                  </div>
+                  <div className="h-1.5 w-4 rounded-b-sm bg-amber-200/90 shadow-sm" />
+                </button>
+              );
+            })}
           </div>
 
-          {/* Cake Top Tier */}
+          {/* Step 3 & 4: Upper Cake Tier + Realistic Cream Frosting + Dripping Ganache + Berries */}
           <div
-            className="relative h-14 w-48 rounded-t-2xl border border-white/15 shadow-lg sm:w-56"
-            style={{
-              background: `linear-gradient(180deg, #fff1f2 0%, #fbcfe8 45%, #f472b6 100%)`,
-            }}
+            className={`relative z-20 -mb-2 ${buildStep >= 3 ? 'animate-cake-tier' : 'opacity-0 pointer-events-none'}`}
           >
-            <div className="absolute inset-x-0 top-0 h-4 rounded-t-2xl bg-white/80" />
+            {/* Cream Rosette Crown + Cherries/Pearls (Step 4) */}
+            {buildStep >= 4 && (
+              <div className="relative z-20 -mb-2 flex items-end justify-center gap-3 px-4">
+                {[0, 1, 2, 3, 4].map((d) => (
+                  <div
+                    key={d}
+                    className="animate-cake-garnish relative flex flex-col items-center"
+                    style={{ animationDelay: `${d * 65}ms` }}
+                  >
+                    {d % 2 === 1 && (
+                      <span
+                        className="-mb-1.5 h-3 w-3 rounded-full border border-white/30 shadow-sm"
+                        style={{
+                          background:
+                            'radial-gradient(circle at 30% 30%, #fda4af, #be123c 70%, #881337 100%)',
+                        }}
+                      />
+                    )}
+                    <span
+                      className="h-3.5 w-4 rounded-full shadow-sm"
+                      style={{
+                        background:
+                          'radial-gradient(circle at 35% 30%, #ffffff, #ffe4e6 75%, #fecdd3 100%)',
+                      }}
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Upper Sponge + 3D Curved Cylindrical Shading */}
+            <div
+              className="relative h-18 w-48 overflow-hidden rounded-t-[20px] rounded-b-md border border-white/20 shadow-[0_12px_25px_rgba(0,0,0,0.45)] sm:w-56"
+              style={{
+                background:
+                  'linear-gradient(90deg, #fbcfe8 0%, #fff1f2 24%, #fce7f3 55%, #f472b6 88%, #db2777 100%)',
+              }}
+            >
+              {/* Sponge inner cream filling stripe */}
+              <div className="absolute inset-x-0 top-1/2 h-2 -translate-y-1/2 bg-white/75 shadow-inner" />
+
+              {/* Glossy Drip Frosting Cap */}
+              <div
+                className="animate-cake-drip relative h-5 w-full rounded-t-[20px] shadow-sm"
+                style={{
+                  background: `linear-gradient(180deg, #fff8f8 0%, #ffe4e6 60%, ${theme.accentColor}33 100%)`,
+                }}
+              >
+                {TOP_TIER_DRIPS.map((drip, i) => (
+                  <span
+                    key={i}
+                    className="animate-cake-drip absolute top-3.5 rounded-b-full shadow-sm"
+                    style={{
+                      left: drip.left,
+                      width: `${drip.width}px`,
+                      height: `${drip.height}px`,
+                      animationDelay: `${120 + i * 50}ms`,
+                      background: 'linear-gradient(180deg, #ffe4e6 0%, #fecdd3 65%, #fda4af 100%)',
+                    }}
+                  />
+                ))}
+              </div>
+
+              {/* Festive Sprinkles (Step 4) */}
+              {buildStep >= 4 &&
+                SPRINKLES.map((sp, i) => (
+                  <span
+                    key={i}
+                    className="animate-cake-garnish absolute h-1 w-2.5 rounded-full shadow-sm"
+                    style={{
+                      left: sp.left,
+                      top: sp.top,
+                      backgroundColor: sp.color,
+                      transform: `rotate(${sp.rot})`,
+                      animationDelay: `${i * 45}ms`,
+                    }}
+                  />
+                ))}
+
+              {/* Subtle curved glass highlight */}
+              <div className="pointer-events-none absolute inset-y-0 left-3 w-7 bg-gradient-to-r from-white/25 to-transparent" />
+            </div>
+
+            {/* Scalloped Buttercream Trim along Top Tier Bottom */}
+            {buildStep >= 4 && (
+              <div className="relative z-20 -mt-1.5 flex justify-center gap-0.5">
+                {Array.from({ length: 11 }).map((_, idx) => (
+                  <span
+                    key={idx}
+                    className="animate-cake-garnish h-2.5 w-4 rounded-full bg-rose-50 shadow-sm"
+                    style={{ animationDelay: `${idx * 25}ms` }}
+                  />
+                ))}
+              </div>
+            )}
           </div>
 
-          {/* Cake Bottom Tier */}
+          {/* Step 2: Bottom Sponge Tier + Rich Berry/Chocolate Ganache Drips */}
           <div
-            className="relative h-18 w-64 rounded-t-xl rounded-b-lg border border-white/15 shadow-2xl sm:w-72"
-            style={{
-              background: `linear-gradient(180deg, ${theme.secondaryColor}, ${theme.primaryColor})`,
-            }}
+            className={`relative z-10 ${buildStep >= 2 ? 'animate-cake-tier' : 'opacity-0 pointer-events-none'}`}
           >
-            <div className="absolute inset-x-0 top-0 h-3 bg-white/40" />
+            <div
+              className="relative h-22 w-64 overflow-hidden rounded-t-2xl rounded-b-xl border border-white/15 shadow-[0_18px_36px_rgba(0,0,0,0.55)] sm:w-76"
+              style={{
+                background: `linear-gradient(90deg, ${theme.secondaryColor} 0%, ${theme.primaryColor} 32%, #fb7185 55%, ${theme.primaryColor} 82%, #7f1d1d 100%)`,
+              }}
+            >
+              {/* Middle Vanilla Cream Filling Layer */}
+              <div className="absolute inset-x-0 top-[54%] h-2.5 -translate-y-1/2 bg-gradient-to-b from-rose-50 to-rose-200/90 shadow-inner" />
+
+              {/* Rich Dark Chocolate / Berry Ganache Top + Drips */}
+              <div
+                className="animate-cake-drip relative h-5 w-full rounded-t-2xl"
+                style={{
+                  background: 'linear-gradient(180deg, #4c1d2e 0%, #3b0f1f 100%)',
+                }}
+              >
+                {BOTTOM_TIER_DRIPS.map((drip, i) => (
+                  <span
+                    key={i}
+                    className="animate-cake-drip absolute top-3.5 rounded-b-full shadow-md"
+                    style={{
+                      left: drip.left,
+                      width: `${drip.width}px`,
+                      height: `${drip.height}px`,
+                      animationDelay: `${160 + i * 45}ms`,
+                      background: 'linear-gradient(180deg, #3b0f1f 0%, #581c33 85%, #6b213d 100%)',
+                    }}
+                  />
+                ))}
+              </div>
+
+              {/* Golden Sugar Pearls along Middle Cream Band (Step 4) */}
+              {buildStep >= 4 && (
+                <div className="absolute inset-x-4 top-[54%] flex -translate-y-1/2 justify-between">
+                  {Array.from({ length: 12 }).map((_, idx) => (
+                    <span
+                      key={idx}
+                      className="animate-cake-garnish h-1.5 w-1.5 rounded-full shadow"
+                      style={{
+                        backgroundColor: theme.accentColor,
+                        animationDelay: `${idx * 25}ms`,
+                      }}
+                    />
+                  ))}
+                </div>
+              )}
+
+              {/* 3D Cylindrical Left Specular Highlight */}
+              <div className="pointer-events-none absolute inset-y-0 left-5 w-10 bg-gradient-to-r from-white/18 to-transparent" />
+            </div>
+
+            {/* Scalloped Base Border */}
+            {buildStep >= 4 && (
+              <div className="relative z-20 -mt-1.5 flex justify-center gap-0.5">
+                {Array.from({ length: 14 }).map((_, idx) => (
+                  <span
+                    key={idx}
+                    className="animate-cake-garnish h-3 w-4 rounded-full bg-gradient-to-b from-white to-rose-100 shadow"
+                    style={{ animationDelay: `${idx * 20}ms` }}
+                  />
+                ))}
+              </div>
+            )}
           </div>
 
-          {/* Cake Plate */}
-          <div className="h-3 w-76 rounded-full bg-white/25 shadow-md sm:w-84" />
+          {/* Step 1: Porcelain & Champagne-Gold Pedestal Cake Stand */}
+          <div
+            className={`relative z-0 -mt-1 flex flex-col items-center ${
+              buildStep >= 1 ? 'animate-cake-stand' : 'opacity-0 pointer-events-none'
+            }`}
+          >
+            {/* Plate Surface + Gold Rim */}
+            <div className="h-3.5 w-76 rounded-full border border-amber-200/55 bg-gradient-to-b from-white/95 via-rose-50/85 to-slate-300/80 shadow-[0_6px_18px_rgba(0,0,0,0.45)] sm:w-88" />
+            {/* Pedestal Stem & Foot */}
+            <div className="h-4 w-16 bg-gradient-to-r from-amber-200/60 via-white/85 to-amber-300/60 shadow-inner" />
+            <div className="h-2.5 w-32 rounded-full border border-amber-200/40 bg-gradient-to-b from-white/80 to-slate-400/75 shadow-lg" />
+          </div>
         </div>
 
-        {/* Step 1: Candles still lit -> Tap candles prompt */}
-        {!allCandlesOut && (
+        {/* Step 1: Candles still lit -> Tap candles prompt (appears right after cake finishes assembling) */}
+        {cakeReady && !allCandlesOut && (
           <div
             key="cake-prompt-banner"
             className="animate-fade-in-up mb-6 inline-flex items-center gap-2.5 border px-4 py-2.5 shadow-md backdrop-blur-md"

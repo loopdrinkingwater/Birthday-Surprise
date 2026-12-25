@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Lock, Settings } from 'lucide-react';
 import { audioEngine } from '../lib/audioEngine';
@@ -13,6 +13,7 @@ import { StageGallery } from '../components/public/StageGallery';
 import { StageGiftReveal } from '../components/public/StageGiftReveal';
 import { StageLoveLetter } from '../components/public/StageLoveLetter';
 import { StagePassword } from '../components/public/StagePassword';
+import { StageProposal } from '../components/public/StageProposal';
 import { StageVideoSurprise } from '../components/public/StageVideoSurprise';
 import { StageWelcome } from '../components/public/StageWelcome';
 
@@ -40,6 +41,8 @@ export const PublicSite: React.FC<PublicSiteProps> = ({
   const [confettiTrigger, setConfettiTrigger] = useState(0);
   const [isMusicPlaying, setIsMusicPlaying] = useState(false);
   const [volume, setVolume] = useState(0.55);
+  const musicUnlockedRef = useRef(false);
+  const pausedByVideoRef = useRef(false);
 
   useEffect(() => {
     if (previewSnapshot) {
@@ -184,15 +187,42 @@ export const PublicSite: React.FC<PublicSiteProps> = ({
 
   const currentSection = pageSections[Math.min(currentIndex, Math.max(0, pageSections.length - 1))];
 
-  // Handle section-specific music tracks if configured
+  // Handle section-specific and page-specific music tracks cleanly across stage transitions
   useEffect(() => {
-    if (!snapshot || !currentSection || !isMusicPlaying) return;
-    const sectionTrack = snapshot.music.sectionTracks[currentSection.id];
-    const targetUrl = sectionTrack || snapshot.music.trackUrl;
-    if (targetUrl !== audioEngine.getCurrentUrl()) {
-      void audioEngine.start(targetUrl, volume);
+    if (!snapshot || !currentSection) return;
+    if (!snapshot.music.isEnabled) {
+      if (isMusicPlaying) {
+        audioEngine.stop();
+        setIsMusicPlaying(false);
+      }
+      return;
     }
-  }, [currentSection?.id, isMusicPlaying, snapshot, volume]);
+
+    if (currentSection.sectionType !== 'video_surprise') {
+      pausedByVideoRef.current = false;
+    }
+
+    if (!musicUnlockedRef.current && !isMusicPlaying) return;
+    if (pausedByVideoRef.current && currentSection.sectionType === 'video_surprise') return;
+
+    const sectionTrack = snapshot.music.sectionTracks[currentSection.id];
+    const pageTrack = activePage ? snapshot.music.sectionTracks[`page:${activePage.id}`] : '';
+    const targetUrl = sectionTrack || pageTrack || snapshot.music.trackUrl;
+
+    if (targetUrl === '__mute__') {
+      if (audioEngine.getPlaying()) {
+        audioEngine.stop();
+      }
+      setIsMusicPlaying(false);
+      return;
+    }
+
+    if (targetUrl !== audioEngine.getCurrentUrl() || !audioEngine.getPlaying()) {
+      void audioEngine.start(targetUrl, volume).then((ok) => {
+        setIsMusicPlaying(ok);
+      });
+    }
+  }, [currentSection?.id, activePage?.id, isMusicPlaying, snapshot, volume]);
 
   const advanceStage = () => {
     if (currentIndex < pageSections.length - 1) {
@@ -202,13 +232,17 @@ export const PublicSite: React.FC<PublicSiteProps> = ({
   };
 
   const handleStart = async () => {
+    musicUnlockedRef.current = true;
+    pausedByVideoRef.current = false;
     if (snapshot?.music.isEnabled && !isMusicPlaying) {
       const nextSection = pageSections[1];
-      const nextTrack =
-        (nextSection && snapshot.music.sectionTracks[nextSection.id]) ||
-        snapshot.music.trackUrl;
-      const ok = await audioEngine.start(nextTrack, volume);
-      setIsMusicPlaying(ok);
+      const sectionTrack = nextSection ? snapshot.music.sectionTracks[nextSection.id] : '';
+      const pageTrack = activePage ? snapshot.music.sectionTracks[`page:${activePage.id}`] : '';
+      const nextTrack = sectionTrack || pageTrack || snapshot.music.trackUrl;
+      if (nextTrack !== '__mute__') {
+        const ok = await audioEngine.start(nextTrack, volume);
+        setIsMusicPlaying(ok);
+      }
     }
     advanceStage();
   };
@@ -408,25 +442,57 @@ export const PublicSite: React.FC<PublicSiteProps> = ({
           />
         );
       }
-      case 'video_surprise':
+      case 'video_surprise': {
+        const nextStage = pageSections[currentIndex + 1];
         return (
           <StageVideoSurprise
             section={section}
             theme={activeTheme}
             nickname={snapshot.settings.nickname}
+            hasNextStage={Boolean(nextStage)}
+            nextStageLabel={section.config.nextStageButtonText || 'One Last Question'}
             onVideoPlay={() => {
+              pausedByVideoRef.current = true;
               if (isMusicPlaying) {
                 audioEngine.stop();
                 setIsMusicPlaying(false);
               }
             }}
+            onNextStage={nextStage ? advanceStage : undefined}
             onReplay={() => {
               setCurrentIndex(0);
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
           />
         );
+      }
       default:
+        if (section.config?.stageVariant === 'proposal') {
+          const nextStage = pageSections[currentIndex + 1];
+          return (
+            <StageProposal
+              section={section}
+              theme={activeTheme}
+              nickname={snapshot.settings.nickname}
+              hasNextStage={Boolean(nextStage)}
+              onAcceptProposal={() => {
+                setConfettiTrigger((c) => c + 1);
+                window.setTimeout(() => setConfettiTrigger((c) => c + 1), 450);
+                window.setTimeout(() => setConfettiTrigger((c) => c + 1), 1000);
+                window.setTimeout(() => setConfettiTrigger((c) => c + 1), 1600);
+                audioEngine.playCelebrationChime(
+                  snapshot.music.soundEffectsEnabled,
+                  snapshot.music.celebrationSfxUrl
+                );
+              }}
+              onNextStage={nextStage ? advanceStage : undefined}
+              onReplay={() => {
+                setCurrentIndex(0);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+            />
+          );
+        }
         return (
           <CustomSectionRenderer
             section={section}
@@ -497,7 +563,11 @@ export const PublicSite: React.FC<PublicSiteProps> = ({
       <AmbientEffectsCanvas
         animations={snapshot.animations}
         globalEnabled={activeTheme.globalAnimationsEnabled}
-        activeStageType={currentSection?.sectionType}
+        activeStageType={
+          currentSection?.config?.stageVariant === 'proposal'
+            ? 'final_surprise'
+            : currentSection?.sectionType
+        }
         confettiTrigger={confettiTrigger}
       />
 

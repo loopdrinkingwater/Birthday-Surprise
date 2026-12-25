@@ -1,12 +1,15 @@
 import React from 'react';
-import { Film, RotateCcw } from 'lucide-react';
+import { ArrowRight, Film, RotateCcw } from 'lucide-react';
 import { SiteSection, ThemeConfig } from '../../types/builder';
 
 interface StageVideoSurpriseProps {
   section: SiteSection;
   theme: ThemeConfig;
   nickname: string;
+  hasNextStage?: boolean;
+  nextStageLabel?: string;
   onVideoPlay?: () => void;
+  onNextStage?: () => void;
   onReplay: () => void;
 }
 
@@ -14,7 +17,10 @@ export const StageVideoSurprise: React.FC<StageVideoSurpriseProps> = ({
   section,
   theme,
   nickname,
+  hasNextStage,
+  nextStageLabel,
   onVideoPlay,
+  onNextStage,
   onReplay,
 }) => {
   const videoUrl = section.config.videoUrl || '';
@@ -86,22 +92,42 @@ export const StageVideoSurprise: React.FC<StageVideoSurpriseProps> = ({
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={onReplay}
-          className="mt-9 inline-flex min-h-[44px] items-center gap-2 border border-white/20 bg-white/10 px-6 py-2.5 text-sm font-medium text-white backdrop-blur-md transition hover:bg-white/20"
-          style={{
-            borderRadius:
-              theme.buttonStyle === 'pill'
-                ? '9999px'
-                : theme.buttonStyle === 'sharp'
-                ? '4px'
-                : theme.borderRadius,
-          }}
-        >
-          <RotateCcw className="h-4 w-4" />
-          <span>{section.buttonText || 'Replay From Beginning'}</span>
-        </button>
+        {hasNextStage && onNextStage ? (
+          <button
+            type="button"
+            onClick={onNextStage}
+            className="mt-9 inline-flex min-h-[48px] items-center gap-2 px-8 py-3.5 text-sm font-semibold text-white shadow-xl transition hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap shrink-0"
+            style={{
+              backgroundColor: theme.primaryColor,
+              borderRadius:
+                theme.buttonStyle === 'pill'
+                  ? '9999px'
+                  : theme.buttonStyle === 'sharp'
+                  ? '4px'
+                  : theme.borderRadius,
+            }}
+          >
+            <span>{nextStageLabel || 'One Last Question'}</span>
+            <ArrowRight className="h-4 w-4" />
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={onReplay}
+            className="mt-9 inline-flex min-h-[44px] items-center gap-2 border border-white/20 bg-white/10 px-6 py-2.5 text-sm font-medium text-white backdrop-blur-md transition hover:bg-white/20"
+            style={{
+              borderRadius:
+                theme.buttonStyle === 'pill'
+                  ? '9999px'
+                  : theme.buttonStyle === 'sharp'
+                  ? '4px'
+                  : theme.borderRadius,
+            }}
+          >
+            <RotateCcw className="h-4 w-4" />
+            <span>{section.buttonText || 'Replay From Beginning'}</span>
+          </button>
+        )}
       </div>
     </section>
   );

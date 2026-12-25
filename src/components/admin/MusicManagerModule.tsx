@@ -1,8 +1,9 @@
 import React, { useRef, useState } from 'react';
-import { Music, Play, Square, Trash2, Upload } from 'lucide-react';
+import { Music, Play, RotateCcw, Scissors, Square, Trash2, Upload } from 'lucide-react';
 import { audioEngine } from '../../lib/audioEngine';
 import { storageService } from '../../services/storageService';
 import { BuilderState, MediaItem, MusicSettings } from '../../types/builder';
+import { AudioTrimModal } from './AudioTrimModal';
 import { MediaPickerField } from './MediaPickerField';
 
 interface MusicManagerModuleProps {
@@ -12,6 +13,10 @@ interface MusicManagerModuleProps {
   onNotify: (msg: string, type: 'success' | 'error') => void;
 }
 
+type TrimTarget =
+  | { kind: 'default' }
+  | { kind: 'section'; key: string; label: string };
+
 export const MusicManagerModule: React.FC<MusicManagerModuleProps> = ({
   state,
   onUpdateMusic,
@@ -20,52 +25,104 @@ export const MusicManagerModule: React.FC<MusicManagerModuleProps> = ({
 }) => {
   const m = state.music;
   const audioFiles = state.mediaLibrary.filter((item) => item.mediaType === 'audio');
-  const [previewPlaying, setPreviewPlaying] = useState(false);
-  const [uploading, setUploading] = useState(false);
-  const audioInputRef = useRef<HTMLInputElement | null>(null);
+  const sortedSections = [...state.sections].sort((a, b) => a.sortOrder - b.sortOrder);
 
-  const handleUploadTrack = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const [previewKey, setPreviewKey] = useState<string | null>(null);
+  const [trimSession, setTrimSession] = useState<{
+    source: File | { url: string; fileName: string };
+    target: TrimTarget;
+    label: string;
+  } | null>(null);
+
+  const audioInputRef = useRef<HTMLInputElement | null>(null);
+  const pendingTargetRef = useRef<TrimTarget>({ kind: 'default' });
+
+  const openFilePickerForTarget = (target: TrimTarget) => {
+    pendingTargetRef.current = target;
+    audioInputRef.current?.click();
+  };
+
+  const handleFilePicked = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    if (audioInputRef.current) audioInputRef.current.value = '';
     if (!file) return;
-    setUploading(true);
+
+    const target = pendingTargetRef.current;
+    const label =
+      target.kind === 'default' ? 'Default Background Music' : target.label;
+
+    setTrimSession({
+      source: file,
+      target,
+      label,
+    });
+  };
+
+  const handleConfirmTrimUpload = async (fileToUpload: File, titleLabel: string) => {
+    if (!trimSession) return;
+
     const res = await storageService.uploadMedia({
-      file,
+      file: fileToUpload,
       bucket: 'birthday-audio',
       category: 'music',
+      caption: titleLabel,
     });
+
     if (res.error || !res.item) {
       onNotify(res.error || 'Audio upload failed.', 'error');
-    } else {
-      onAddMedia(res.item);
+      return;
+    }
+
+    onAddMedia(res.item);
+
+    if (trimSession.target.kind === 'default') {
       onUpdateMusic({
         trackTitle: res.item.caption || res.item.originalName,
         trackUrl: res.item.publicUrl,
         storagePath: res.item.storagePath,
       });
-      onNotify('Background music uploaded and selected.', 'success');
+      onNotify(`Uploaded & set "${res.item.caption}" as Default Track.`, 'success');
+    } else {
+      const targetKey = trimSession.target.key;
+      onUpdateMusic({
+        sectionTracks: {
+          ...state.music.sectionTracks,
+          [targetKey]: res.item.publicUrl,
+        },
+      });
+      onNotify(`Uploaded & set "${res.item.caption}" for ${trimSession.target.label}.`, 'success');
     }
-    setUploading(false);
-    if (audioInputRef.current) audioInputRef.current.value = '';
+
+    setTrimSession(null);
   };
 
-  const toggleTestPlay = async () => {
-    if (previewPlaying) {
+  const toggleTestPlay = async (key: string, trackUrl: string) => {
+    if (previewKey === key) {
       audioEngine.stop();
-      setPreviewPlaying(false);
-    } else {
-      const ok = await audioEngine.start(m.trackUrl, m.volume);
-      setPreviewPlaying(ok);
+      setPreviewKey(null);
+      return;
     }
+    const ok = await audioEngine.start(trackUrl, m.volume);
+    setPreviewKey(ok ? key : null);
   };
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-semibold text-slate-900">Music & Sound Manager</h1>
+        <h1 className="text-xl font-semibold text-slate-900">Music &amp; Sound Manager</h1>
         <p className="mt-1 text-sm text-slate-500">
-          Configure romantic instrumental music, volume levels, celebration chimes, and per-section audio tracks.
+          Set default background music, trim songs to the exact part you love, and assign different songs to each stage/page.
         </p>
       </div>
+
+      {/* Hidden Shared Audio File Input */}
+      <input
+        ref={audioInputRef}
+        type="file"
+        accept="audio/*"
+        onChange={handleFilePicked}
+        className="hidden"
+      />
 
       <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
         <div className="grid gap-5 sm:grid-cols-2">
@@ -73,7 +130,7 @@ export const MusicManagerModule: React.FC<MusicManagerModuleProps> = ({
             <div>
               <p className="text-sm font-medium text-slate-900">Enable Background Music</p>
               <p className="text-xs text-slate-500">
-                Includes built-in Romantic Instrumental synthesizer when no custom MP3 is set.
+                Starts automatically when the visitor clicks &ldquo;Begin The Surprise&rdquo;. Includes built-in Romantic Instrumental synthesizer when no custom MP3 is set.
               </p>
             </div>
             <input
@@ -85,7 +142,7 @@ export const MusicManagerModule: React.FC<MusicManagerModuleProps> = ({
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-slate-700">Track Title</label>
+            <label className="mb-1.5 block text-xs font-medium text-slate-700">Default Track Title</label>
             <input
               type="text"
               value={m.trackTitle}
@@ -96,7 +153,7 @@ export const MusicManagerModule: React.FC<MusicManagerModuleProps> = ({
 
           <div>
             <label className="mb-1.5 block text-xs font-medium text-slate-700">
-              Select Uploaded Audio Track
+              Select Uploaded Default Track
             </label>
             <select
               value={m.trackUrl}
@@ -119,31 +176,44 @@ export const MusicManagerModule: React.FC<MusicManagerModuleProps> = ({
             </select>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
-            <input
-              ref={audioInputRef}
-              type="file"
-              accept="audio/*"
-              onChange={(e) => void handleUploadTrack(e)}
-              className="hidden"
-            />
+          <div className="flex flex-wrap items-center gap-2.5 sm:col-span-2">
             <button
               type="button"
-              disabled={uploading}
-              onClick={() => audioInputRef.current?.click()}
-              className="inline-flex h-10 items-center gap-2 rounded-lg bg-slate-900 px-4 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:opacity-50"
+              onClick={() => openFilePickerForTarget({ kind: 'default' })}
+              className="inline-flex h-10 items-center gap-2 rounded-lg bg-slate-900 px-4 text-xs font-semibold text-white transition hover:bg-slate-800"
             >
-              <Upload className="h-4 w-4" />
-              <span>{uploading ? 'Uploading...' : 'Upload Audio from Device'}</span>
+              <Scissors className="h-4 w-4" />
+              <span>Upload &amp; Trim Song from Device</span>
             </button>
+
+            {m.trackUrl && (
+              <button
+                type="button"
+                onClick={() =>
+                  setTrimSession({
+                    source: { url: m.trackUrl, fileName: m.trackTitle || 'track' },
+                    target: { kind: 'default' },
+                    label: 'Default Background Music',
+                  })
+                }
+                className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                <Scissors className="h-3.5 w-3.5 text-rose-600" />
+                <span>Trim Current</span>
+              </button>
+            )}
 
             <button
               type="button"
-              onClick={() => void toggleTestPlay()}
+              onClick={() => void toggleTestPlay('default', m.trackUrl)}
               className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-xs font-medium text-slate-800 hover:bg-slate-50"
             >
-              {previewPlaying ? <Square className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-              <span>{previewPlaying ? 'Stop Preview' : 'Test Playback'}</span>
+              {previewKey === 'default' ? (
+                <Square className="h-3.5 w-3.5 text-rose-600" />
+              ) : (
+                <Play className="h-3.5 w-3.5 text-rose-600" />
+              )}
+              <span>{previewKey === 'default' ? 'Stop Preview' : 'Test Playback'}</span>
             </button>
 
             {m.trackUrl && (
@@ -187,26 +257,6 @@ export const MusicManagerModule: React.FC<MusicManagerModuleProps> = ({
             <label className="flex items-center gap-2.5 text-xs font-medium text-slate-700">
               <input
                 type="checkbox"
-                checked={m.showControls}
-                onChange={(e) => onUpdateMusic({ showControls: e.target.checked })}
-                className="h-4 w-4 rounded border-slate-300 text-rose-600"
-              />
-              <span>Show floating playback controls on public site</span>
-            </label>
-
-            <label className="flex items-center gap-2.5 text-xs font-medium text-slate-700">
-              <input
-                type="checkbox"
-                checked={m.autoplayPreferred}
-                onChange={(e) => onUpdateMusic({ autoplayPreferred: e.target.checked })}
-                className="h-4 w-4 rounded border-slate-300 text-rose-600"
-              />
-              <span>Start music when visitor clicks &quot;Begin The Surprise&quot;</span>
-            </label>
-
-            <label className="flex items-center gap-2.5 text-xs font-medium text-slate-700">
-              <input
-                type="checkbox"
                 checked={m.soundEffectsEnabled}
                 onChange={(e) => onUpdateMusic({ soundEffectsEnabled: e.target.checked })}
                 className="h-4 w-4 rounded border-slate-300 text-rose-600"
@@ -232,40 +282,217 @@ export const MusicManagerModule: React.FC<MusicManagerModuleProps> = ({
         </div>
       </div>
 
-      {/* Per-Section Track Overrides */}
+      {/* Per-Stage / Per-Page Music Overrides with Upload & Trim */}
       <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
-        <div className="mb-4 flex items-center gap-2">
-          <Music className="h-4 w-4 text-rose-600" />
-          <h2 className="text-sm font-semibold text-slate-900">Per-Section Music Overrides</h2>
-        </div>
-        <div className="space-y-3">
-          {state.sections.map((sec) => (
-            <div
-              key={sec.id}
-              className="flex flex-col justify-between gap-2 rounded-lg border border-slate-100 p-3 sm:flex-row sm:items-center"
-            >
-              <span className="text-xs font-medium text-slate-800">{sec.title}</span>
-              <select
-                aria-label={`Music override for ${sec.title}`}
-                value={m.sectionTracks[sec.id] || ''}
-                onChange={(e) =>
-                  onUpdateMusic({
-                    sectionTracks: { ...m.sectionTracks, [sec.id]: e.target.value },
-                  })
-                }
-                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700"
-              >
-                <option value="">Use Default Track</option>
-                {audioFiles.map((a) => (
-                  <option key={a.id} value={a.publicUrl}>
-                    {a.caption || a.originalName}
-                  </option>
-                ))}
-              </select>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Music className="h-4 w-4 text-rose-600" />
+            <div>
+              <h2 className="text-sm font-semibold text-slate-900">
+                Music Per Page / Stage (Custom Song &amp; Trimmer)
+              </h2>
+              <p className="text-xs text-slate-500">
+                Set a different song for each stage—or click &ldquo;Upload &amp; Trim&rdquo; to cut the exact part of a song and assign it directly.
+              </p>
             </div>
-          ))}
+          </div>
         </div>
+
+        <div className="space-y-3">
+          {sortedSections.map((sec, idx) => {
+            const assignedUrl = m.sectionTracks[sec.id] || '';
+            const isMuted = assignedUrl === '__mute__';
+            const isCustom = Boolean(assignedUrl && !isMuted);
+
+            return (
+              <div
+                key={sec.id}
+                className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 lg:flex-row lg:items-center"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-rose-100 text-[10px] font-bold text-rose-700">
+                      {idx + 1}
+                    </span>
+                    <span className="truncate text-xs font-semibold text-slate-900">
+                      {sec.title || sec.sectionType}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 pl-7 text-[11px] text-slate-500">
+                    {isMuted
+                      ? 'Muted on this stage'
+                      : isCustom
+                      ? `Custom song: ${
+                          audioFiles.find((a) => a.publicUrl === assignedUrl)?.caption ||
+                          'Custom audio track'
+                        }`
+                      : 'Uses Default Background Track'}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    aria-label={`Music override for ${sec.title}`}
+                    value={assignedUrl}
+                    onChange={(e) =>
+                      onUpdateMusic({
+                        sectionTracks: { ...m.sectionTracks, [sec.id]: e.target.value },
+                      })
+                    }
+                    className="min-w-[180px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700"
+                  >
+                    <option value="">Use Default Track</option>
+                    <option value="__mute__">Mute Music on This Stage</option>
+                    {audioFiles.map((a) => (
+                      <option key={a.id} value={a.publicUrl}>
+                        {a.caption || a.originalName}
+                      </option>
+                    ))}
+                  </select>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openFilePickerForTarget({
+                        kind: 'section',
+                        key: sec.id,
+                        label: sec.title || sec.sectionType,
+                      })
+                    }
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-slate-900 px-3 text-xs font-semibold text-white transition hover:bg-slate-800 whitespace-nowrap shrink-0"
+                  >
+                    <Upload className="h-3.5 w-3.5" />
+                    <span>Upload &amp; Trim</span>
+                  </button>
+
+                  {isCustom && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => void toggleTestPlay(sec.id, assignedUrl)}
+                        title="Preview stage song"
+                        className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      >
+                        {previewKey === sec.id ? (
+                          <Square className="h-3.5 w-3.5 text-rose-600" />
+                        ) : (
+                          <Play className="h-3.5 w-3.5 text-rose-600" />
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setTrimSession({
+                            source: {
+                              url: assignedUrl,
+                              fileName:
+                                audioFiles.find((a) => a.publicUrl === assignedUrl)?.caption ||
+                                sec.title ||
+                                'stage_song',
+                            },
+                            target: {
+                              kind: 'section',
+                              key: sec.id,
+                              label: sec.title || sec.sectionType,
+                            },
+                            label: sec.title || sec.sectionType,
+                          })
+                        }
+                        title="Re-trim this song"
+                        className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      >
+                        <Scissors className="h-3.5 w-3.5 text-rose-600" />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onUpdateMusic({
+                            sectionTracks: { ...m.sectionTracks, [sec.id]: '' },
+                          })
+                        }
+                        title="Reset to default track"
+                        className="inline-flex h-9 items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 text-xs font-medium text-rose-700 hover:bg-rose-50"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Multi-page default overrides if user created extra custom pages */}
+        {state.pages.length > 1 && (
+          <div className="mt-6 border-t border-slate-200 pt-5">
+            <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500">
+              Custom Page Fallbacks
+            </h3>
+            <div className="space-y-2.5">
+              {state.pages.map((p) => {
+                const pageKey = `page:${p.id}`;
+                const assignedUrl = m.sectionTracks[pageKey] || '';
+                return (
+                  <div
+                    key={p.id}
+                    className="flex flex-col justify-between gap-2 rounded-lg border border-slate-200 p-3 sm:flex-row sm:items-center"
+                  >
+                    <span className="text-xs font-medium text-slate-800">
+                      Page: {p.title}
+                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <select
+                        aria-label={`Music for page ${p.title}`}
+                        value={assignedUrl}
+                        onChange={(e) =>
+                          onUpdateMusic({
+                            sectionTracks: { ...m.sectionTracks, [pageKey]: e.target.value },
+                          })
+                        }
+                        className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700"
+                      >
+                        <option value="">Use Default Track</option>
+                        <option value="__mute__">Mute Music on This Page</option>
+                        {audioFiles.map((a) => (
+                          <option key={a.id} value={a.publicUrl}>
+                            {a.caption || a.originalName}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openFilePickerForTarget({
+                            kind: 'section',
+                            key: pageKey,
+                            label: `Page: ${p.title}`,
+                          })
+                        }
+                        className="inline-flex h-8 items-center gap-1 rounded-lg bg-slate-900 px-3 text-xs font-semibold text-white hover:bg-slate-800"
+                      >
+                        <Scissors className="h-3 w-3" />
+                        <span>Upload &amp; Trim</span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
+
+      {trimSession && (
+        <AudioTrimModal
+          source={trimSession.source}
+          targetLabel={trimSession.label}
+          onConfirmUpload={handleConfirmTrimUpload}
+          onClose={() => setTrimSession(null)}
+        />
+      )}
     </div>
   );
 };

@@ -17,6 +17,7 @@ declare
   v_s_final uuid := '33333333-3333-3333-3333-333333333307';
   v_s_video uuid := '33333333-3333-3333-3333-333333333308';
   v_s_gallery_2 uuid := '33333333-3333-3333-3333-333333333309';
+  v_s_proposal uuid := '33333333-3333-3333-3333-333333333310';
 begin
   -- Seed 6 Theme Presets (including Custom Romantic as active default)
   insert into public.themes (id, slug, name, is_preset, is_active, primary_color, secondary_color, background_color, text_color, accent_color, gradient_from, gradient_to, font_family, body_font_family, heading_style, button_style, border_radius, shadow_intensity, section_spacing)
@@ -74,7 +75,9 @@ begin
     (v_s_gallery_2, v_home_page_id, 'gallery', 'More Memories Together', 'A few more cherished moments before your final video surprise.', 7, true, true, 'masonry', 'auto', 'gradient', 'Watch Special Video', 'fade-up',
       jsonb_build_object('columns', 3, 'galleryCategory', 'memories_2')),
     (v_s_video, v_home_page_id, 'video_surprise', 'A Special Video For You', 'Press play to watch one last memory made with love.', 8, true, true, 'centered', 'screen', 'gradient', 'Replay From Beginning', 'fade-up',
-      jsonb_build_object('videoUrl', '', 'videoPosterUrl', '', 'autoPauseMusic', true))
+      jsonb_build_object('videoUrl', '', 'videoPosterUrl', '', 'autoPauseMusic', true, 'nextStageButtonText', 'One Last Question')),
+    (v_s_proposal, v_home_page_id, 'custom_text', 'Will You Marry Me?', 'You are my favorite chapter, my calm, and my forever. Will you spend every tomorrow with me?', 9, true, true, 'centered', 'screen', 'gradient', 'Replay From Beginning', 'fade-up',
+      jsonb_build_object('stageVariant', 'proposal', 'proposalYesText', 'Yes, Forever!', 'proposalNoText', 'No', 'proposalAcceptedTitle', 'Forever Starts Now!', 'proposalAcceptedMessage', 'Thank you for saying yes, Pakhi. Every heartbeat, every dream, and every tomorrow belongs to us.'))
   on conflict (id) do nothing;
 
   -- Seed Animations

@@ -121,6 +121,7 @@ class RomanticAudioEngine {
 
   stop() {
     this.isPlaying = false;
+    this.currentUrl = '';
     if (this.synthTimer !== null) {
       clearInterval(this.synthTimer);
       this.synthTimer = null;

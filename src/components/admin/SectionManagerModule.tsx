@@ -230,8 +230,10 @@ export const SectionManagerModule: React.FC<SectionManagerModuleProps> = ({
                           {sec.title || SECTION_TYPE_LABELS[sec.sectionType]}
                         </p>
                         <p className="text-xs text-slate-500">
-                          {SECTION_TYPE_LABELS[sec.sectionType]} ·{' '}
-                          {sec.isEnabled && sec.isVisible ? 'Visible' : 'Hidden'}
+                          {sec.config?.stageVariant === 'proposal'
+                            ? 'Proposal Question'
+                            : SECTION_TYPE_LABELS[sec.sectionType]}{' '}
+                          · {sec.isEnabled && sec.isVisible ? 'Visible' : 'Hidden'}
                         </p>
                       </div>
                     </button>
@@ -587,7 +589,8 @@ export const SectionManagerModule: React.FC<SectionManagerModuleProps> = ({
                   </>
                 )}
 
-                {(editingSection.sectionType === 'custom_text' ||
+                {((editingSection.sectionType === 'custom_text' &&
+                  editingSection.config?.stageVariant !== 'proposal') ||
                   editingSection.sectionType === 'media_showcase') && (
                   <>
                     <div className="sm:col-span-2">
