@@ -2,24 +2,27 @@ import React, { useRef, useState } from 'react';
 import { Music, Play, RotateCcw, Scissors, Square, Trash2, Upload } from 'lucide-react';
 import { audioEngine } from '../../lib/audioEngine';
 import { storageService } from '../../services/storageService';
-import { BuilderState, MediaItem, MusicSettings } from '../../types/builder';
+import { BuilderState, MediaItem, MusicSettings, SiteSection } from '../../types/builder';
 import { AudioTrimModal } from './AudioTrimModal';
 import { MediaPickerField } from './MediaPickerField';
 
 interface MusicManagerModuleProps {
   state: BuilderState;
   onUpdateMusic: (patch: Partial<MusicSettings>) => void;
+  onUpdateSections: (sections: SiteSection[]) => void;
   onAddMedia: (item: MediaItem) => void;
   onNotify: (msg: string, type: 'success' | 'error') => void;
 }
 
 type TrimTarget =
   | { kind: 'default' }
-  | { kind: 'section'; key: string; label: string };
+  | { kind: 'section'; key: string; label: string }
+  | { kind: 'proposal_accepted'; sectionId: string; label: string };
 
 export const MusicManagerModule: React.FC<MusicManagerModuleProps> = ({
   state,
   onUpdateMusic,
+  onUpdateSections,
   onAddMedia,
   onNotify,
 }) => {
@@ -82,6 +85,16 @@ export const MusicManagerModule: React.FC<MusicManagerModuleProps> = ({
         storagePath: res.item.storagePath,
       });
       onNotify(`Uploaded & set "${res.item.caption}" as Default Track.`, 'success');
+    } else if (trimSession.target.kind === 'proposal_accepted') {
+      const targetSecId = trimSession.target.sectionId;
+      onUpdateSections(
+        state.sections.map((s) =>
+          s.id === targetSecId
+            ? { ...s, config: { ...s.config, proposalAcceptedMusicUrl: res.item!.publicUrl } }
+            : s
+        )
+      );
+      onNotify(`Uploaded & set "${res.item.caption}" for ${trimSession.target.label}.`, 'success');
     } else {
       const targetKey = trimSession.target.key;
       onUpdateMusic({
@@ -300,126 +313,269 @@ export const MusicManagerModule: React.FC<MusicManagerModuleProps> = ({
 
         <div className="space-y-3">
           {sortedSections.map((sec, idx) => {
+            const isProposal = sec.config?.stageVariant === 'proposal';
             const assignedUrl = m.sectionTracks[sec.id] || '';
             const isMuted = assignedUrl === '__mute__';
             const isCustom = Boolean(assignedUrl && !isMuted);
 
+            const postYesUrl = sec.config?.proposalAcceptedMusicUrl || '';
+            const isPostYesMuted = postYesUrl === '__mute__';
+            const isPostYesCustom = Boolean(postYesUrl && !isPostYesMuted);
+            const postYesPreviewKey = `${sec.id}:after_yes`;
+
             return (
-              <div
-                key={sec.id}
-                className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 lg:flex-row lg:items-center"
-              >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-rose-100 text-[10px] font-bold text-rose-700">
-                      {idx + 1}
-                    </span>
-                    <span className="truncate text-xs font-semibold text-slate-900">
-                      {sec.title || sec.sectionType}
-                    </span>
-                  </div>
-                  <p className="mt-0.5 pl-7 text-[11px] text-slate-500">
-                    {isMuted
-                      ? 'Muted on this stage'
-                      : isCustom
-                      ? `Custom song: ${
-                          audioFiles.find((a) => a.publicUrl === assignedUrl)?.caption ||
-                          'Custom audio track'
-                        }`
-                      : 'Uses Default Background Track'}
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <select
-                    aria-label={`Music override for ${sec.title}`}
-                    value={assignedUrl}
-                    onChange={(e) =>
-                      onUpdateMusic({
-                        sectionTracks: { ...m.sectionTracks, [sec.id]: e.target.value },
-                      })
-                    }
-                    className="min-w-[180px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700"
-                  >
-                    <option value="">Use Default Track</option>
-                    <option value="__mute__">Mute Music on This Stage</option>
-                    {audioFiles.map((a) => (
-                      <option key={a.id} value={a.publicUrl}>
-                        {a.caption || a.originalName}
-                      </option>
-                    ))}
-                  </select>
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      openFilePickerForTarget({
-                        kind: 'section',
-                        key: sec.id,
-                        label: sec.title || sec.sectionType,
-                      })
-                    }
-                    className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-slate-900 px-3 text-xs font-semibold text-white transition hover:bg-slate-800 whitespace-nowrap shrink-0"
-                  >
-                    <Upload className="h-3.5 w-3.5" />
-                    <span>Upload &amp; Trim</span>
-                  </button>
-
-                  {isCustom && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => void toggleTestPlay(sec.id, assignedUrl)}
-                        title="Preview stage song"
-                        className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                      >
-                        {previewKey === sec.id ? (
-                          <Square className="h-3.5 w-3.5 text-rose-600" />
-                        ) : (
-                          <Play className="h-3.5 w-3.5 text-rose-600" />
+              <div key={sec.id} className="space-y-2">
+                <div className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 lg:flex-row lg:items-center">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-rose-100 text-[10px] font-bold text-rose-700">
+                        {idx + 1}
+                      </span>
+                      <span className="truncate text-xs font-semibold text-slate-900">
+                        {sec.title || sec.sectionType}
+                        {isProposal && (
+                          <span className="ml-1.5 font-normal text-slate-500">
+                            (Before Clicking &ldquo;Yes&rdquo;)
+                          </span>
                         )}
-                      </button>
+                      </span>
+                    </div>
+                    <p className="mt-0.5 pl-7 text-[11px] text-slate-500">
+                      {isMuted
+                        ? 'Muted on this stage'
+                        : isCustom
+                        ? `Custom song: ${
+                            audioFiles.find((a) => a.publicUrl === assignedUrl)?.caption ||
+                            'Custom audio track'
+                          }`
+                        : 'Uses Default Background Track'}
+                    </p>
+                  </div>
 
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setTrimSession({
-                            source: {
-                              url: assignedUrl,
-                              fileName:
-                                audioFiles.find((a) => a.publicUrl === assignedUrl)?.caption ||
-                                sec.title ||
-                                'stage_song',
-                            },
-                            target: {
-                              kind: 'section',
-                              key: sec.id,
-                              label: sec.title || sec.sectionType,
-                            },
-                            label: sec.title || sec.sectionType,
-                          })
-                        }
-                        title="Re-trim this song"
-                        className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                      >
-                        <Scissors className="h-3.5 w-3.5 text-rose-600" />
-                      </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      aria-label={`Music override for ${sec.title}`}
+                      value={assignedUrl}
+                      onChange={(e) =>
+                        onUpdateMusic({
+                          sectionTracks: { ...m.sectionTracks, [sec.id]: e.target.value },
+                        })
+                      }
+                      className="min-w-[180px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700"
+                    >
+                      <option value="">Use Default Track</option>
+                      <option value="__mute__">Mute Music on This Stage</option>
+                      {audioFiles.map((a) => (
+                        <option key={a.id} value={a.publicUrl}>
+                          {a.caption || a.originalName}
+                        </option>
+                      ))}
+                    </select>
 
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onUpdateMusic({
-                            sectionTracks: { ...m.sectionTracks, [sec.id]: '' },
-                          })
-                        }
-                        title="Reset to default track"
-                        className="inline-flex h-9 items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 text-xs font-medium text-rose-700 hover:bg-rose-50"
-                      >
-                        <RotateCcw className="h-3.5 w-3.5" />
-                      </button>
-                    </>
-                  )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openFilePickerForTarget({
+                          kind: 'section',
+                          key: sec.id,
+                          label: isProposal
+                            ? `${sec.title || 'Proposal'} — Before Yes`
+                            : sec.title || sec.sectionType,
+                        })
+                      }
+                      className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-slate-900 px-3 text-xs font-semibold text-white transition hover:bg-slate-800 whitespace-nowrap shrink-0"
+                    >
+                      <Upload className="h-3.5 w-3.5" />
+                      <span>Upload &amp; Trim</span>
+                    </button>
+
+                    {isCustom && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => void toggleTestPlay(sec.id, assignedUrl)}
+                          title="Preview stage song"
+                          className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        >
+                          {previewKey === sec.id ? (
+                            <Square className="h-3.5 w-3.5 text-rose-600" />
+                          ) : (
+                            <Play className="h-3.5 w-3.5 text-rose-600" />
+                          )}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setTrimSession({
+                              source: {
+                                url: assignedUrl,
+                                fileName:
+                                  audioFiles.find((a) => a.publicUrl === assignedUrl)?.caption ||
+                                  sec.title ||
+                                  'stage_song',
+                              },
+                              target: {
+                                kind: 'section',
+                                key: sec.id,
+                                label: isProposal
+                                  ? `${sec.title || 'Proposal'} — Before Yes`
+                                  : sec.title || sec.sectionType,
+                              },
+                              label: isProposal
+                                ? `${sec.title || 'Proposal'} — Before Yes`
+                                : sec.title || sec.sectionType,
+                            })
+                          }
+                          title="Re-trim this song"
+                          className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        >
+                          <Scissors className="h-3.5 w-3.5 text-rose-600" />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onUpdateMusic({
+                              sectionTracks: { ...m.sectionTracks, [sec.id]: '' },
+                            })
+                          }
+                          title="Reset to default track"
+                          className="inline-flex h-9 items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 text-xs font-medium text-rose-700 hover:bg-rose-50"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                        </button>
+                      </>
+                    )}
+                  </div>
                 </div>
+
+                {isProposal && (
+                  <div className="ml-4 flex flex-col justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50/50 p-3.5 sm:ml-7 lg:flex-row lg:items-center">
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-slate-900">
+                        ↳ After Clicking &ldquo;Yes&rdquo; (Celebration Song)
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-slate-500">
+                        {isPostYesMuted
+                          ? 'Muted after clicking Yes'
+                          : isPostYesCustom
+                          ? `Celebration song: ${
+                              audioFiles.find((a) => a.publicUrl === postYesUrl)?.caption ||
+                              'Custom audio track'
+                            }`
+                          : 'Keeps the same Before-Yes song playing'}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <select
+                        aria-label={`After Yes song for ${sec.title}`}
+                        value={postYesUrl}
+                        onChange={(e) =>
+                          onUpdateSections(
+                            state.sections.map((s) =>
+                              s.id === sec.id
+                                ? {
+                                    ...s,
+                                    config: {
+                                      ...s.config,
+                                      proposalAcceptedMusicUrl: e.target.value,
+                                    },
+                                  }
+                                : s
+                            )
+                          )
+                        }
+                        className="min-w-[180px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700"
+                      >
+                        <option value="">Keep Same Song (No Change)</option>
+                        <option value="__mute__">Mute Music After Yes</option>
+                        {audioFiles.map((a) => (
+                          <option key={a.id} value={a.publicUrl}>
+                            {a.caption || a.originalName}
+                          </option>
+                        ))}
+                      </select>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          openFilePickerForTarget({
+                            kind: 'proposal_accepted',
+                            sectionId: sec.id,
+                            label: `${sec.title || 'Proposal'} — After Yes`,
+                          })
+                        }
+                        className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-rose-600 px-3 text-xs font-semibold text-white transition hover:bg-rose-700 whitespace-nowrap shrink-0"
+                      >
+                        <Upload className="h-3.5 w-3.5" />
+                        <span>Upload &amp; Trim</span>
+                      </button>
+
+                      {isPostYesCustom && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => void toggleTestPlay(postYesPreviewKey, postYesUrl)}
+                            title="Preview After-Yes song"
+                            className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                          >
+                            {previewKey === postYesPreviewKey ? (
+                              <Square className="h-3.5 w-3.5 text-rose-600" />
+                            ) : (
+                              <Play className="h-3.5 w-3.5 text-rose-600" />
+                            )}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setTrimSession({
+                                source: {
+                                  url: postYesUrl,
+                                  fileName:
+                                    audioFiles.find((a) => a.publicUrl === postYesUrl)?.caption ||
+                                    `${sec.title || 'proposal'}_after_yes`,
+                                },
+                                target: {
+                                  kind: 'proposal_accepted',
+                                  sectionId: sec.id,
+                                  label: `${sec.title || 'Proposal'} — After Yes`,
+                                },
+                                label: `${sec.title || 'Proposal'} — After Yes`,
+                              })
+                            }
+                            title="Re-trim After-Yes song"
+                            className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                          >
+                            <Scissors className="h-3.5 w-3.5 text-rose-600" />
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onUpdateSections(
+                                state.sections.map((s) =>
+                                  s.id === sec.id
+                                    ? {
+                                        ...s,
+                                        config: { ...s.config, proposalAcceptedMusicUrl: '' },
+                                      }
+                                    : s
+                                )
+                              )
+                            }
+                            title="Reset to Keep Same Song"
+                            className="inline-flex h-9 items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 text-xs font-medium text-rose-700 hover:bg-rose-50"
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" />
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
             );
           })}

@@ -31,11 +31,15 @@ export const ContentManagerModule: React.FC<ContentManagerModuleProps> = ({
   );
   const [uploadingGallery, setUploadingGallery] = useState(false);
   const [previewAudioId, setPreviewAudioId] = useState<string | null>(null);
-  const [trimSource, setTrimSource] = useState<File | { url: string; fileName: string } | null>(
-    null
-  );
+  const [trimSession, setTrimSession] = useState<{
+    source: File | { url: string; fileName: string };
+    target: 'before_yes' | 'after_yes';
+    sectionId: string;
+    sectionTitle: string;
+  } | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
   const stageAudioInputRef = useRef<HTMLInputElement | null>(null);
+  const pendingAudioTargetRef = useRef<'before_yes' | 'after_yes'>('before_yes');
 
   const section =
     sortedSections.find((s) => s.id === selectedSectionId) || sortedSections[0];
@@ -890,130 +894,264 @@ export const ContentManagerModule: React.FC<ContentManagerModuleProps> = ({
 
             {/* Per-Stage Background Music Override & Trimmer */}
             {(() => {
+              const isProposalStage = section.config?.stageVariant === 'proposal';
               const assignedUrl = state.music.sectionTracks[section.id] || '';
               const isMuted = assignedUrl === '__mute__';
               const isCustom = Boolean(assignedUrl && !isMuted);
 
+              const postYesUrl = section.config?.proposalAcceptedMusicUrl || '';
+              const isPostYesMuted = postYesUrl === '__mute__';
+              const isPostYesCustom = Boolean(postYesUrl && !isPostYesMuted);
+
               return (
-                <div className="sm:col-span-2 rounded-lg border border-slate-200 bg-slate-50 p-4 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <Music className="h-4 w-4 text-rose-600" />
-                      <div>
-                        <p className="text-xs font-semibold text-slate-900">
-                          Stage Background Music (Optional Custom Song &amp; Trimmer)
-                        </p>
-                        <p className="text-[11px] text-slate-500">
-                          Play a specific trimmed song just on this stage, or leave as Default Track.
-                        </p>
+                <>
+                  <input
+                    ref={stageAudioInputRef}
+                    type="file"
+                    accept="audio/*"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (stageAudioInputRef.current) stageAudioInputRef.current.value = '';
+                      if (file) {
+                        setTrimSession({
+                          source: file,
+                          target: pendingAudioTargetRef.current,
+                          sectionId: section.id,
+                          sectionTitle: section.title || section.sectionType,
+                        });
+                      }
+                    }}
+                    className="hidden"
+                  />
+
+                  <div className="sm:col-span-2 rounded-lg border border-slate-200 bg-slate-50 p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <Music className="h-4 w-4 text-rose-600" />
+                        <div>
+                          <p className="text-xs font-semibold text-slate-900">
+                            {isProposalStage
+                              ? 'Song Before Clicking "Yes" (Proposal Question Song)'
+                              : 'Stage Background Music (Optional Custom Song & Trimmer)'}
+                          </p>
+                          <p className="text-[11px] text-slate-500">
+                            {isProposalStage
+                              ? 'Plays when she opens the Will You Marry Me? screen while waiting for her answer.'
+                              : 'Play a specific trimmed song just on this stage, or leave as Default Track.'}
+                          </p>
+                        </div>
                       </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <select
+                        aria-label={`Background song for ${section.title}`}
+                        value={assignedUrl}
+                        onChange={(e) =>
+                          onUpdateMusic({
+                            sectionTracks: {
+                              ...state.music.sectionTracks,
+                              [section.id]: e.target.value,
+                            },
+                          })
+                        }
+                        className="min-w-[200px] flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800"
+                      >
+                        <option value="">Use Default Background Track</option>
+                        <option value="__mute__">Mute Music on This Stage</option>
+                        {audioFiles.map((a) => (
+                          <option key={a.id} value={a.publicUrl}>
+                            {a.caption || a.originalName}
+                          </option>
+                        ))}
+                      </select>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          pendingAudioTargetRef.current = 'before_yes';
+                          stageAudioInputRef.current?.click();
+                        }}
+                        className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 text-xs font-semibold text-white transition hover:bg-slate-800 whitespace-nowrap shrink-0"
+                      >
+                        <Scissors className="h-3.5 w-3.5" />
+                        <span>Upload &amp; Trim Song</span>
+                      </button>
+
+                      {isCustom && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (previewAudioId === section.id) {
+                                audioEngine.stop();
+                                setPreviewAudioId(null);
+                              } else {
+                                void audioEngine.start(assignedUrl, state.music.volume).then((ok) => {
+                                  setPreviewAudioId(ok ? section.id : null);
+                                });
+                              }
+                            }}
+                            title="Preview stage song"
+                            className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-700 hover:bg-slate-50"
+                          >
+                            {previewAudioId === section.id ? (
+                              <Square className="h-3.5 w-3.5 text-rose-600" />
+                            ) : (
+                              <Play className="h-3.5 w-3.5 text-rose-600" />
+                            )}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setTrimSession({
+                                source: {
+                                  url: assignedUrl,
+                                  fileName:
+                                    audioFiles.find((a) => a.publicUrl === assignedUrl)?.caption ||
+                                    section.title ||
+                                    'stage_song',
+                                },
+                                target: 'before_yes',
+                                sectionId: section.id,
+                                sectionTitle: section.title || section.sectionType,
+                              })
+                            }
+                            title="Re-trim this song"
+                            className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-700 hover:bg-slate-50"
+                          >
+                            <Scissors className="h-3.5 w-3.5 text-rose-600" />
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onUpdateMusic({
+                                sectionTracks: {
+                                  ...state.music.sectionTracks,
+                                  [section.id]: '',
+                                },
+                              })
+                            }
+                            title="Reset to default track"
+                            className="inline-flex h-9 items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 text-xs text-rose-700 hover:bg-rose-50"
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" />
+                          </button>
+                        </>
+                      )}
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    <select
-                      aria-label={`Background song for ${section.title}`}
-                      value={assignedUrl}
-                      onChange={(e) =>
-                        onUpdateMusic({
-                          sectionTracks: {
-                            ...state.music.sectionTracks,
-                            [section.id]: e.target.value,
-                          },
-                        })
-                      }
-                      className="min-w-[200px] flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800"
-                    >
-                      <option value="">Use Default Background Track</option>
-                      <option value="__mute__">Mute Music on This Stage</option>
-                      {audioFiles.map((a) => (
-                        <option key={a.id} value={a.publicUrl}>
-                          {a.caption || a.originalName}
-                        </option>
-                      ))}
-                    </select>
+                  {isProposalStage && (
+                    <div className="sm:col-span-2 rounded-lg border border-rose-200 bg-rose-50/50 p-4 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <Music className="h-4 w-4 text-rose-600" />
+                          <div>
+                            <p className="text-xs font-semibold text-slate-900">
+                              Song After Clicking &ldquo;Yes&rdquo; (Celebration Song)
+                            </p>
+                            <p className="text-[11px] text-slate-500">
+                              Switches automatically the instant she clicks &ldquo;Yes&rdquo; and starts celebrating!
+                            </p>
+                          </div>
+                        </div>
+                      </div>
 
-                    <input
-                      ref={stageAudioInputRef}
-                      type="file"
-                      accept="audio/*"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (stageAudioInputRef.current) stageAudioInputRef.current.value = '';
-                        if (file) setTrimSource(file);
-                      }}
-                      className="hidden"
-                    />
+                      <div className="flex flex-wrap items-center gap-2">
+                        <select
+                          aria-label={`Celebration song after clicking Yes for ${section.title}`}
+                          value={postYesUrl}
+                          onChange={(e) =>
+                            updateConfig({ proposalAcceptedMusicUrl: e.target.value })
+                          }
+                          className="min-w-[200px] flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800"
+                        >
+                          <option value="">Keep Same Song (No Change)</option>
+                          <option value="__mute__">Mute Music After Clicking Yes</option>
+                          {audioFiles.map((a) => (
+                            <option key={a.id} value={a.publicUrl}>
+                              {a.caption || a.originalName}
+                            </option>
+                          ))}
+                        </select>
 
-                    <button
-                      type="button"
-                      onClick={() => stageAudioInputRef.current?.click()}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 text-xs font-semibold text-white transition hover:bg-slate-800 whitespace-nowrap shrink-0"
-                    >
-                      <Scissors className="h-3.5 w-3.5" />
-                      <span>Upload &amp; Trim Song</span>
-                    </button>
-
-                    {isCustom && (
-                      <>
                         <button
                           type="button"
                           onClick={() => {
-                            if (previewAudioId === section.id) {
-                              audioEngine.stop();
-                              setPreviewAudioId(null);
-                            } else {
-                              void audioEngine.start(assignedUrl, state.music.volume).then((ok) => {
-                                setPreviewAudioId(ok ? section.id : null);
-                              });
-                            }
+                            pendingAudioTargetRef.current = 'after_yes';
+                            stageAudioInputRef.current?.click();
                           }}
-                          title="Preview stage song"
-                          className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-700 hover:bg-slate-50"
+                          className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-rose-600 px-3.5 text-xs font-semibold text-white transition hover:bg-rose-700 whitespace-nowrap shrink-0"
                         >
-                          {previewAudioId === section.id ? (
-                            <Square className="h-3.5 w-3.5 text-rose-600" />
-                          ) : (
-                            <Play className="h-3.5 w-3.5 text-rose-600" />
-                          )}
+                          <Scissors className="h-3.5 w-3.5" />
+                          <span>Upload &amp; Trim Song</span>
                         </button>
 
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setTrimSource({
-                              url: assignedUrl,
-                              fileName:
-                                audioFiles.find((a) => a.publicUrl === assignedUrl)?.caption ||
-                                section.title ||
-                                'stage_song',
-                            })
-                          }
-                          title="Re-trim this song"
-                          className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-700 hover:bg-slate-50"
-                        >
-                          <Scissors className="h-3.5 w-3.5 text-rose-600" />
-                        </button>
+                        {isPostYesCustom && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const previewKey = `${section.id}:after_yes`;
+                                if (previewAudioId === previewKey) {
+                                  audioEngine.stop();
+                                  setPreviewAudioId(null);
+                                } else {
+                                  void audioEngine
+                                    .start(postYesUrl, state.music.volume)
+                                    .then((ok) => {
+                                      setPreviewAudioId(ok ? previewKey : null);
+                                    });
+                                }
+                              }}
+                              title="Preview After-Yes song"
+                              className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-700 hover:bg-slate-50"
+                            >
+                              {previewAudioId === `${section.id}:after_yes` ? (
+                                <Square className="h-3.5 w-3.5 text-rose-600" />
+                              ) : (
+                                <Play className="h-3.5 w-3.5 text-rose-600" />
+                              )}
+                            </button>
 
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onUpdateMusic({
-                              sectionTracks: {
-                                ...state.music.sectionTracks,
-                                [section.id]: '',
-                              },
-                            })
-                          }
-                          title="Reset to default track"
-                          className="inline-flex h-9 items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 text-xs text-rose-700 hover:bg-rose-50"
-                        >
-                          <RotateCcw className="h-3.5 w-3.5" />
-                        </button>
-                      </>
-                    )}
-                  </div>
-                </div>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setTrimSession({
+                                  source: {
+                                    url: postYesUrl,
+                                    fileName:
+                                      audioFiles.find((a) => a.publicUrl === postYesUrl)?.caption ||
+                                      `${section.title || 'proposal'}_after_yes`,
+                                  },
+                                  target: 'after_yes',
+                                  sectionId: section.id,
+                                  sectionTitle: section.title || section.sectionType,
+                                })
+                              }
+                              title="Re-trim After-Yes song"
+                              className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-700 hover:bg-slate-50"
+                            >
+                              <Scissors className="h-3.5 w-3.5 text-rose-600" />
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => updateConfig({ proposalAcceptedMusicUrl: '' })}
+                              title="Reset to Keep Same Song"
+                              className="inline-flex h-9 items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 text-xs text-rose-700 hover:bg-rose-50"
+                            >
+                              <RotateCcw className="h-3.5 w-3.5" />
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </>
               );
             })()}
           </div>
@@ -1108,10 +1246,14 @@ export const ContentManagerModule: React.FC<ContentManagerModuleProps> = ({
         </div>
       )}
 
-      {trimSource && section && (
+      {trimSession && (
         <AudioTrimModal
-          source={trimSource}
-          targetLabel={section.title || section.sectionType}
+          source={trimSession.source}
+          targetLabel={
+            trimSession.target === 'after_yes'
+              ? `${trimSession.sectionTitle} — After Clicking Yes`
+              : trimSession.sectionTitle
+          }
           onConfirmUpload={async (fileToUpload, titleLabel) => {
             const res = await storageService.uploadMedia({
               file: fileToUpload,
@@ -1124,16 +1266,36 @@ export const ContentManagerModule: React.FC<ContentManagerModuleProps> = ({
               return;
             }
             onAddMedia(res.item);
-            onUpdateMusic({
-              sectionTracks: {
-                ...state.music.sectionTracks,
-                [section.id]: res.item.publicUrl,
-              },
-            });
-            onNotify(`Uploaded & set "${res.item.caption}" for ${section.title}.`, 'success');
-            setTrimSource(null);
+            if (trimSession.target === 'after_yes') {
+              onUpdateSections(
+                state.sections.map((s) =>
+                  s.id === trimSession.sectionId
+                    ? {
+                        ...s,
+                        config: { ...s.config, proposalAcceptedMusicUrl: res.item!.publicUrl },
+                      }
+                    : s
+                )
+              );
+              onNotify(
+                `Uploaded & set "${res.item.caption}" for After Clicking Yes.`,
+                'success'
+              );
+            } else {
+              onUpdateMusic({
+                sectionTracks: {
+                  ...state.music.sectionTracks,
+                  [trimSession.sectionId]: res.item.publicUrl,
+                },
+              });
+              onNotify(
+                `Uploaded & set "${res.item.caption}" for ${trimSession.sectionTitle}.`,
+                'success'
+              );
+            }
+            setTrimSession(null);
           }}
-          onClose={() => setTrimSource(null)}
+          onClose={() => setTrimSession(null)}
         />
       )}
     </div>

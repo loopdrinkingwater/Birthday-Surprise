@@ -141,6 +141,7 @@ export interface SectionConfig {
   proposalNoText?: string;
   proposalAcceptedTitle?: string;
   proposalAcceptedMessage?: string;
+  proposalAcceptedMusicUrl?: string;
   bodyContent?: string;
   quoteAuthor?: string;
   mediaUrl?: string;

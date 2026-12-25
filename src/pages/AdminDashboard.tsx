@@ -309,6 +309,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ user, onSignedOu
             onUpdateMusic={(patch) =>
               mutate((prev) => ({ ...prev, music: { ...prev.music, ...patch } }))
             }
+            onUpdateSections={(sections) => mutate((prev) => ({ ...prev, sections }))}
             onAddMedia={(item) =>
               mutate((prev) => ({ ...prev, mediaLibrary: [...prev.mediaLibrary, item] }))
             }

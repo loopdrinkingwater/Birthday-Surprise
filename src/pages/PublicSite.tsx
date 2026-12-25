@@ -41,6 +41,8 @@ export const PublicSite: React.FC<PublicSiteProps> = ({
   const [confettiTrigger, setConfettiTrigger] = useState(0);
   const [isMusicPlaying, setIsMusicPlaying] = useState(false);
   const [volume, setVolume] = useState(0.55);
+  const [proposalAccepted, setProposalAccepted] = useState(false);
+  const [isVideoFullscreen, setIsVideoFullscreen] = useState(false);
   const musicUnlockedRef = useRef(false);
   const pausedByVideoRef = useRef(false);
 
@@ -146,6 +148,8 @@ export const PublicSite: React.FC<PublicSiteProps> = ({
 
   useEffect(() => {
     setCurrentIndex(0);
+    setProposalAccepted(false);
+    setIsVideoFullscreen(false);
   }, [activePage?.id]);
 
   // Update document SEO title, favicon, & OpenGraph meta dynamically
@@ -205,9 +209,15 @@ export const PublicSite: React.FC<PublicSiteProps> = ({
     if (!musicUnlockedRef.current && !isMusicPlaying) return;
     if (pausedByVideoRef.current && currentSection.sectionType === 'video_surprise') return;
 
+    const isProposalStage = currentSection.config?.stageVariant === 'proposal';
+    const acceptedTrack =
+      isProposalStage && proposalAccepted
+        ? currentSection.config.proposalAcceptedMusicUrl || ''
+        : '';
+
     const sectionTrack = snapshot.music.sectionTracks[currentSection.id];
     const pageTrack = activePage ? snapshot.music.sectionTracks[`page:${activePage.id}`] : '';
-    const targetUrl = sectionTrack || pageTrack || snapshot.music.trackUrl;
+    const targetUrl = acceptedTrack || sectionTrack || pageTrack || snapshot.music.trackUrl;
 
     if (targetUrl === '__mute__') {
       if (audioEngine.getPlaying()) {
@@ -222,7 +232,7 @@ export const PublicSite: React.FC<PublicSiteProps> = ({
         setIsMusicPlaying(ok);
       });
     }
-  }, [currentSection?.id, activePage?.id, isMusicPlaying, snapshot, volume]);
+  }, [currentSection?.id, activePage?.id, isMusicPlaying, proposalAccepted, snapshot, volume]);
 
   const advanceStage = () => {
     if (currentIndex < pageSections.length - 1) {
@@ -458,8 +468,10 @@ export const PublicSite: React.FC<PublicSiteProps> = ({
                 setIsMusicPlaying(false);
               }
             }}
+            onFullscreenChange={setIsVideoFullscreen}
             onNextStage={nextStage ? advanceStage : undefined}
             onReplay={() => {
+              setProposalAccepted(false);
               setCurrentIndex(0);
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
@@ -476,6 +488,32 @@ export const PublicSite: React.FC<PublicSiteProps> = ({
               nickname={snapshot.settings.nickname}
               hasNextStage={Boolean(nextStage)}
               onAcceptProposal={() => {
+                setProposalAccepted(true);
+                musicUnlockedRef.current = true;
+                pausedByVideoRef.current = false;
+
+                if (snapshot.music.isEnabled) {
+                  const postYesUrl = section.config.proposalAcceptedMusicUrl || '';
+                  const sectionTrack = snapshot.music.sectionTracks[section.id];
+                  const pageTrack = activePage
+                    ? snapshot.music.sectionTracks[`page:${activePage.id}`]
+                    : '';
+                  const targetUrl =
+                    postYesUrl || sectionTrack || pageTrack || snapshot.music.trackUrl;
+
+                  if (targetUrl === '__mute__') {
+                    audioEngine.stop();
+                    setIsMusicPlaying(false);
+                  } else if (
+                    targetUrl !== audioEngine.getCurrentUrl() ||
+                    !audioEngine.getPlaying()
+                  ) {
+                    void audioEngine.start(targetUrl, volume).then((ok) => {
+                      setIsMusicPlaying(ok);
+                    });
+                  }
+                }
+
                 setConfettiTrigger((c) => c + 1);
                 window.setTimeout(() => setConfettiTrigger((c) => c + 1), 450);
                 window.setTimeout(() => setConfettiTrigger((c) => c + 1), 1000);
@@ -487,6 +525,7 @@ export const PublicSite: React.FC<PublicSiteProps> = ({
               }}
               onNextStage={nextStage ? advanceStage : undefined}
               onReplay={() => {
+                setProposalAccepted(false);
                 setCurrentIndex(0);
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
@@ -646,7 +685,7 @@ export const PublicSite: React.FC<PublicSiteProps> = ({
       )}
 
       {/* Active Stage Content */}
-      <main className="relative z-20">
+      <main className={isVideoFullscreen ? 'relative z-50' : 'relative z-20'}>
         {currentSection ? (
           renderSection(currentSection)
         ) : (
@@ -660,7 +699,7 @@ export const PublicSite: React.FC<PublicSiteProps> = ({
       {pageSections.length > 1 && currentSection?.sectionType !== 'password' && (
         <nav
           aria-label="Surprise stages"
-          className="fixed bottom-4 left-4 z-40 flex items-center gap-1.5 rounded-full border border-white/15 bg-black/55 px-3 py-2 backdrop-blur-md"
+          className="fixed bottom-3 left-3 z-40 flex items-center gap-1 rounded-full border border-white/15 bg-black/55 px-2 py-1.5 backdrop-blur-md sm:bottom-4 sm:left-4 sm:gap-1.5 sm:px-3 sm:py-2"
         >
           {pageSections.map((sec, idx) => {
             const active = idx === currentIndex;
@@ -681,8 +720,8 @@ export const PublicSite: React.FC<PublicSiteProps> = ({
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
                 aria-label={`Stage ${idx + 1}: ${sec.title}`}
-                className={`h-2.5 rounded-full transition-all ${
-                  active ? 'w-6 bg-white' : 'w-2.5 bg-white/35 hover:bg-white/65'
+                className={`h-1.5 rounded-full transition-all sm:h-2.5 ${
+                  active ? 'w-3.5 bg-white sm:w-6' : 'w-1.5 bg-white/35 hover:bg-white/65 sm:w-2.5'
                 } ${locked ? 'cursor-not-allowed opacity-30' : ''}`}
               />
             );

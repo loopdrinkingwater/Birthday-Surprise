@@ -244,12 +244,17 @@ export const StageProposal: React.FC<StageProposalProps> = ({
             </div>
 
             {dodgeCount > 0 && (
-              <p
-                className="mt-7 text-xs font-medium italic tracking-wide opacity-80 animate-fade-in-up"
-                style={{ color: theme.accentColor }}
+              <div
+                key={dodgeCount}
+                className="animate-tease-pop mt-7 inline-flex items-center gap-2 rounded-full border bg-black/50 px-4 py-1.5 text-xs font-semibold italic tracking-wide backdrop-blur-md sm:text-sm"
+                style={{
+                  color: theme.accentColor,
+                  borderColor: `${theme.accentColor}55`,
+                }}
               >
-                {TEASE_MESSAGES[(dodgeCount - 1) % TEASE_MESSAGES.length]}
-              </p>
+                <Sparkles className="h-3.5 w-3.5 shrink-0 animate-star-twinkle" />
+                <span>{TEASE_MESSAGES[(dodgeCount - 1) % TEASE_MESSAGES.length]}</span>
+              </div>
             )}
           </>
         ) : (
