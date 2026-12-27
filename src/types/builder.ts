@@ -101,6 +101,9 @@ export interface SectionStyleConfig {
   bgPosX?: number;
   bgPosY?: number;
   bgZoom?: number;
+  bgMobilePosX?: number;
+  bgMobilePosY?: number;
+  bgMobileZoom?: number;
 }
 
 export interface SectionConfig {

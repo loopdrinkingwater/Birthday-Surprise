@@ -1,6 +1,6 @@
 import React from 'react';
 import { ArrowRight } from 'lucide-react';
-import { getBackgroundImageStyle, parseFramedUrl } from '../../lib/imageFraming';
+import { getResponsiveBackgroundImageStyle, parseFramedUrl } from '../../lib/imageFraming';
 import { SiteSection, ThemeConfig } from '../../types/builder';
 
 interface StageWelcomeProps {
@@ -35,12 +35,15 @@ export const StageWelcome: React.FC<StageWelcomeProps> = ({
             src={parsedWelcomeImg.cleanUrl}
             alt={section.title}
             referrerPolicy="no-referrer"
-            className="absolute inset-0 h-full w-full object-cover"
-            style={getBackgroundImageStyle(
-              section.styleConfig.bgPosX ?? parsedWelcomeImg.framing.posX,
-              section.styleConfig.bgPosY ?? parsedWelcomeImg.framing.posY,
-              section.styleConfig.bgZoom ?? parsedWelcomeImg.framing.zoom
-            )}
+            className="bg-framed-img absolute inset-0 h-full w-full object-cover"
+            style={getResponsiveBackgroundImageStyle({
+              posX: section.styleConfig.bgPosX ?? parsedWelcomeImg.framing.posX,
+              posY: section.styleConfig.bgPosY ?? parsedWelcomeImg.framing.posY,
+              zoom: section.styleConfig.bgZoom ?? parsedWelcomeImg.framing.zoom,
+              mobilePosX: section.styleConfig.bgMobilePosX ?? parsedWelcomeImg.framing.mobilePosX,
+              mobilePosY: section.styleConfig.bgMobilePosY ?? parsedWelcomeImg.framing.mobilePosY,
+              mobileZoom: section.styleConfig.bgMobileZoom ?? parsedWelcomeImg.framing.mobileZoom,
+            })}
           />
           <div
             className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/55 to-black/80"

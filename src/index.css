@@ -21,6 +21,22 @@
   font-variant-numeric: tabular-nums;
 }
 
+.bg-framed-img {
+  object-position: var(--bg-pos-x, 50%) var(--bg-pos-y, 50%);
+  transform-origin: var(--bg-pos-x, 50%) var(--bg-pos-y, 50%);
+  transform: scale(var(--bg-zoom, 1));
+}
+
+@media (max-width: 767px) {
+  .bg-framed-img {
+    object-position: var(--bg-mob-pos-x, var(--bg-pos-x, 50%))
+      var(--bg-mob-pos-y, var(--bg-pos-y, 50%));
+    transform-origin: var(--bg-mob-pos-x, var(--bg-pos-x, 50%))
+      var(--bg-mob-pos-y, var(--bg-pos-y, 50%));
+    transform: scale(var(--bg-mob-zoom, var(--bg-zoom, 1)));
+  }
+}
+
 /* Custom keyframes for compositor-only romantic animations */
 @keyframes floatSlow {
   0%, 100% {

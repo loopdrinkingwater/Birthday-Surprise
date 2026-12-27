@@ -6,6 +6,12 @@ export interface ImageFraming {
   zoom: number;
 }
 
+export interface ResponsiveImageFraming extends ImageFraming {
+  mobilePosX?: number;
+  mobilePosY?: number;
+  mobileZoom?: number;
+}
+
 export const DEFAULT_IMAGE_FRAMING: ImageFraming = {
   posX: 50,
   posY: 50,
@@ -25,27 +31,73 @@ export function clampFraming(
   return { posX: safeX, posY: safeY, zoom: safeZoom };
 }
 
-export function parseFramedUrl(url: string): { cleanUrl: string; framing: ImageFraming } {
+export function parseFramedUrl(url: string): { cleanUrl: string; framing: ResponsiveImageFraming } {
   if (!url) {
     return { cleanUrl: '', framing: { ...DEFAULT_IMAGE_FRAMING } };
   }
-  const match = url.match(/#bgpos=([\d.-]+),([\d.-]+),([\d.-]+)$/);
+  const match = url.match(
+    /#bgpos=([\d.-]+),([\d.-]+),([\d.-]+)(?:,([\d.-]+),([\d.-]+),([\d.-]+))?$/
+  );
   if (!match) {
     return { cleanUrl: url, framing: { ...DEFAULT_IMAGE_FRAMING } };
   }
   const cleanUrl = url.slice(0, match.index);
-  const framing = clampFraming(Number(match[1]), Number(match[2]), Number(match[3]));
-  return { cleanUrl, framing };
+  const desktop = clampFraming(Number(match[1]), Number(match[2]), Number(match[3]));
+  const hasMobile =
+    match[4] !== undefined && match[5] !== undefined && match[6] !== undefined;
+  const mobile = hasMobile
+    ? clampFraming(Number(match[4]), Number(match[5]), Number(match[6]))
+    : undefined;
+
+  return {
+    cleanUrl,
+    framing: {
+      ...desktop,
+      ...(mobile
+        ? {
+            mobilePosX: mobile.posX,
+            mobilePosY: mobile.posY,
+            mobileZoom: mobile.zoom,
+          }
+        : {}),
+    },
+  };
 }
 
-export function encodeFramedUrl(url: string, framing: ImageFraming): string {
+export function encodeFramedUrl(url: string, framing: ResponsiveImageFraming): string {
   const { cleanUrl } = parseFramedUrl(url);
   if (!cleanUrl) return '';
-  const f = clampFraming(framing.posX, framing.posY, framing.zoom);
-  if (f.posX === 50 && f.posY === 50 && f.zoom === 1) {
+  const d = clampFraming(framing.posX, framing.posY, framing.zoom);
+  const hasMobile =
+    framing.mobilePosX !== undefined ||
+    framing.mobilePosY !== undefined ||
+    framing.mobileZoom !== undefined;
+
+  if (!hasMobile) {
+    if (d.posX === 50 && d.posY === 50 && d.zoom === 1) {
+      return cleanUrl;
+    }
+    return `${cleanUrl}#bgpos=${d.posX},${d.posY},${d.zoom}`;
+  }
+
+  const m = clampFraming(
+    framing.mobilePosX ?? d.posX,
+    framing.mobilePosY ?? d.posY,
+    framing.mobileZoom ?? d.zoom
+  );
+
+  if (
+    d.posX === 50 &&
+    d.posY === 50 &&
+    d.zoom === 1 &&
+    m.posX === 50 &&
+    m.posY === 50 &&
+    m.zoom === 1
+  ) {
     return cleanUrl;
   }
-  return `${cleanUrl}#bgpos=${f.posX},${f.posY},${f.zoom}`;
+
+  return `${cleanUrl}#bgpos=${d.posX},${d.posY},${d.zoom},${m.posX},${m.posY},${m.zoom}`;
 }
 
 export function getBackgroundImageStyle(
@@ -59,4 +111,30 @@ export function getBackgroundImageStyle(
     transformOrigin: `${f.posX}% ${f.posY}%`,
     transform: f.zoom !== 1 ? `scale(${f.zoom})` : undefined,
   };
+}
+
+export function getResponsiveBackgroundImageStyle(
+  framing: ResponsiveImageFraming
+): React.CSSProperties {
+  const d = clampFraming(framing.posX, framing.posY, framing.zoom);
+  const hasMobile =
+    framing.mobilePosX !== undefined ||
+    framing.mobilePosY !== undefined ||
+    framing.mobileZoom !== undefined;
+  const m = hasMobile
+    ? clampFraming(
+        framing.mobilePosX ?? d.posX,
+        framing.mobilePosY ?? d.posY,
+        framing.mobileZoom ?? d.zoom
+      )
+    : d;
+
+  return {
+    '--bg-pos-x': `${d.posX}%`,
+    '--bg-pos-y': `${d.posY}%`,
+    '--bg-zoom': String(d.zoom),
+    '--bg-mob-pos-x': `${m.posX}%`,
+    '--bg-mob-pos-y': `${m.posY}%`,
+    '--bg-mob-zoom': String(m.zoom),
+  } as React.CSSProperties;
 }

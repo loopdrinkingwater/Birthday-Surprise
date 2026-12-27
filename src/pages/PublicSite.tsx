@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Lock, Settings } from 'lucide-react';
 import { audioEngine } from '../lib/audioEngine';
-import { getBackgroundImageStyle, parseFramedUrl } from '../lib/imageFraming';
+import { getResponsiveBackgroundImageStyle, parseFramedUrl } from '../lib/imageFraming';
 import { authService } from '../services/authService';
 import { siteService } from '../services/siteService';
 import { PublicBundleResponse, SiteSection, SiteSnapshot, ThemeConfig } from '../types/builder';
@@ -671,6 +671,12 @@ export const PublicSite: React.FC<PublicSiteProps> = ({
         posX: currentSection?.styleConfig?.bgPosX ?? parsedBackdrop.framing.posX,
         posY: currentSection?.styleConfig?.bgPosY ?? parsedBackdrop.framing.posY,
         zoom: currentSection?.styleConfig?.bgZoom ?? parsedBackdrop.framing.zoom,
+        mobilePosX:
+          currentSection?.styleConfig?.bgMobilePosX ?? parsedBackdrop.framing.mobilePosX,
+        mobilePosY:
+          currentSection?.styleConfig?.bgMobilePosY ?? parsedBackdrop.framing.mobilePosY,
+        mobileZoom:
+          currentSection?.styleConfig?.bgMobileZoom ?? parsedBackdrop.framing.mobileZoom,
       }
     : parsedBackdrop.framing;
   const backdropOverlayOpacity = sectionHasCustomBgImage
@@ -708,12 +714,8 @@ export const PublicSite: React.FC<PublicSiteProps> = ({
             src={parsedBackdrop.cleanUrl}
             alt=""
             referrerPolicy="no-referrer"
-            className="h-full w-full object-cover"
-            style={getBackgroundImageStyle(
-              backdropFraming.posX,
-              backdropFraming.posY,
-              backdropFraming.zoom
-            )}
+            className="bg-framed-img h-full w-full object-cover"
+            style={getResponsiveBackgroundImageStyle(backdropFraming)}
           />
           <div className="absolute inset-0 bg-black" style={{ opacity: backdropOverlayOpacity }} />
         </div>

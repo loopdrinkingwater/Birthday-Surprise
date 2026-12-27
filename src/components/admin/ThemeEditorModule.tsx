@@ -260,6 +260,9 @@ export const ThemeEditorModule: React.FC<ThemeEditorModuleProps> = ({
                   posX={parsed.framing.posX}
                   posY={parsed.framing.posY}
                   zoom={parsed.framing.zoom}
+                  mobilePosX={parsed.framing.mobilePosX}
+                  mobilePosY={parsed.framing.mobilePosY}
+                  mobileZoom={parsed.framing.mobileZoom}
                   previewTitle={activeTheme.name}
                   onChange={(next) =>
                     updateField('backgroundImageUrl', encodeFramedUrl(parsed.cleanUrl, next))

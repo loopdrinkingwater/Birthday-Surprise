@@ -324,6 +324,9 @@ export const ContentManagerModule: React.FC<ContentManagerModuleProps> = ({
                           bgPosX: 50,
                           bgPosY: 50,
                           bgZoom: 1,
+                          bgMobilePosX: undefined,
+                          bgMobilePosY: undefined,
+                          bgMobileZoom: undefined,
                         },
                       })
                     }
@@ -336,6 +339,9 @@ export const ContentManagerModule: React.FC<ContentManagerModuleProps> = ({
                       posX={section.styleConfig.bgPosX ?? 50}
                       posY={section.styleConfig.bgPosY ?? 50}
                       zoom={section.styleConfig.bgZoom ?? 1}
+                      mobilePosX={section.styleConfig.bgMobilePosX}
+                      mobilePosY={section.styleConfig.bgMobilePosY}
+                      mobileZoom={section.styleConfig.bgMobileZoom}
                       overlayOpacity={section.styleConfig.overlayOpacity ?? 0.88}
                       previewTitle={section.title}
                       onChange={(next) =>
@@ -345,6 +351,9 @@ export const ContentManagerModule: React.FC<ContentManagerModuleProps> = ({
                             bgPosX: next.posX,
                             bgPosY: next.posY,
                             bgZoom: next.zoom,
+                            bgMobilePosX: next.mobilePosX,
+                            bgMobilePosY: next.mobilePosY,
+                            bgMobileZoom: next.mobileZoom,
                           },
                         })
                       }
@@ -985,6 +994,9 @@ export const ContentManagerModule: React.FC<ContentManagerModuleProps> = ({
                             bgPosX: 50,
                             bgPosY: 50,
                             bgZoom: 1,
+                            bgMobilePosX: undefined,
+                            bgMobilePosY: undefined,
+                            bgMobileZoom: undefined,
                           },
                         })
                       }
@@ -997,6 +1009,9 @@ export const ContentManagerModule: React.FC<ContentManagerModuleProps> = ({
                         posX={section.styleConfig.bgPosX ?? 50}
                         posY={section.styleConfig.bgPosY ?? 50}
                         zoom={section.styleConfig.bgZoom ?? 1}
+                        mobilePosX={section.styleConfig.bgMobilePosX}
+                        mobilePosY={section.styleConfig.bgMobilePosY}
+                        mobileZoom={section.styleConfig.bgMobileZoom}
                         overlayOpacity={section.styleConfig.overlayOpacity ?? 0.55}
                         previewTitle={section.title}
                         onChange={(next) =>
@@ -1006,6 +1021,9 @@ export const ContentManagerModule: React.FC<ContentManagerModuleProps> = ({
                               bgPosX: next.posX,
                               bgPosY: next.posY,
                               bgZoom: next.zoom,
+                              bgMobilePosX: next.mobilePosX,
+                              bgMobilePosY: next.mobilePosY,
+                              bgMobileZoom: next.mobileZoom,
                             },
                           })
                         }

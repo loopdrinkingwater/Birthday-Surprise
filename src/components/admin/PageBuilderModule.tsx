@@ -323,6 +323,9 @@ export const PageBuilderModule: React.FC<PageBuilderModuleProps> = ({
                       posX={parsed.framing.posX}
                       posY={parsed.framing.posY}
                       zoom={parsed.framing.zoom}
+                      mobilePosX={parsed.framing.mobilePosX}
+                      mobilePosY={parsed.framing.mobilePosY}
+                      mobileZoom={parsed.framing.mobileZoom}
                       previewTitle={selectedPage.title}
                       onChange={(next) =>
                         updateSelected({

@@ -1,15 +1,22 @@
 import React, { useRef, useState } from 'react';
 import { Monitor, Move, RotateCcw, Smartphone, ZoomIn, ZoomOut } from 'lucide-react';
-import { clampFraming, getBackgroundImageStyle, ImageFraming } from '../../lib/imageFraming';
+import {
+  clampFraming,
+  getBackgroundImageStyle,
+  ResponsiveImageFraming,
+} from '../../lib/imageFraming';
 
 interface BackgroundFramingEditorProps {
   imageUrl: string;
   posX?: number;
   posY?: number;
   zoom?: number;
+  mobilePosX?: number;
+  mobilePosY?: number;
+  mobileZoom?: number;
   overlayOpacity?: number;
   previewTitle?: string;
-  onChange: (framing: ImageFraming) => void;
+  onChange: (framing: ResponsiveImageFraming) => void;
   onOverlayChange?: (opacity: number) => void;
 }
 
@@ -18,6 +25,9 @@ export const BackgroundFramingEditor: React.FC<BackgroundFramingEditorProps> = (
   posX = 50,
   posY = 50,
   zoom = 1,
+  mobilePosX,
+  mobilePosY,
+  mobileZoom,
   overlayOpacity = 0.55,
   previewTitle,
   onChange,
@@ -34,7 +44,45 @@ export const BackgroundFramingEditor: React.FC<BackgroundFramingEditorProps> = (
     startY: number;
   } | null>(null);
 
-  const framing = clampFraming(posX, posY, zoom);
+  const desktopFraming = clampFraming(posX, posY, zoom);
+  const hasMobileCustom =
+    mobilePosX !== undefined || mobilePosY !== undefined || mobileZoom !== undefined;
+  const mobileFraming = hasMobileCustom
+    ? clampFraming(
+        mobilePosX ?? desktopFraming.posX,
+        mobilePosY ?? desktopFraming.posY,
+        mobileZoom ?? desktopFraming.zoom
+      )
+    : desktopFraming;
+
+  const activeFraming = previewDevice === 'mobile' ? mobileFraming : desktopFraming;
+
+  const emitActiveUpdate = (nextActive: { posX: number; posY: number; zoom: number }) => {
+    const clamped = clampFraming(nextActive.posX, nextActive.posY, nextActive.zoom);
+    if (previewDevice === 'mobile') {
+      onChange({
+        posX: desktopFraming.posX,
+        posY: desktopFraming.posY,
+        zoom: desktopFraming.zoom,
+        mobilePosX: clamped.posX,
+        mobilePosY: clamped.posY,
+        mobileZoom: clamped.zoom,
+      });
+    } else {
+      onChange({
+        posX: clamped.posX,
+        posY: clamped.posY,
+        zoom: clamped.zoom,
+        ...(hasMobileCustom
+          ? {
+              mobilePosX: mobileFraming.posX,
+              mobilePosY: mobileFraming.posY,
+              mobileZoom: mobileFraming.zoom,
+            }
+          : {}),
+      });
+    }
+  };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -43,8 +91,8 @@ export const BackgroundFramingEditor: React.FC<BackgroundFramingEditorProps> = (
     dragOriginRef.current = {
       clientX: e.clientX,
       clientY: e.clientY,
-      startX: framing.posX,
-      startY: framing.posY,
+      startX: activeFraming.posX,
+      startY: activeFraming.posY,
     };
   };
 
@@ -57,11 +105,11 @@ export const BackgroundFramingEditor: React.FC<BackgroundFramingEditorProps> = (
     const dy = e.clientY - dragOriginRef.current.clientY;
 
     // Sensitivity tuned so dragging across the box comfortably sweeps 0%..100%
-    const sensitivity = 100 / Math.max(0.85, framing.zoom * 0.8);
+    const sensitivity = 100 / Math.max(0.85, activeFraming.zoom * 0.8);
     const nextX = dragOriginRef.current.startX - (dx / rect.width) * sensitivity;
     const nextY = dragOriginRef.current.startY - (dy / rect.height) * sensitivity;
 
-    onChange(clampFraming(nextX, nextY, framing.zoom));
+    emitActiveUpdate(clampFraming(nextX, nextY, activeFraming.zoom));
   };
 
   const endDrag = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -75,11 +123,13 @@ export const BackgroundFramingEditor: React.FC<BackgroundFramingEditorProps> = (
   };
 
   const adjustZoom = (delta: number) => {
-    onChange(clampFraming(framing.posX, framing.posY, framing.zoom + delta));
+    emitActiveUpdate(
+      clampFraming(activeFraming.posX, activeFraming.posY, activeFraming.zoom + delta)
+    );
   };
 
   const handleReset = () => {
-    onChange({ posX: 50, posY: 50, zoom: 1 });
+    emitActiveUpdate({ posX: 50, posY: 50, zoom: 1 });
   };
 
   if (!imageUrl) return null;
@@ -94,7 +144,8 @@ export const BackgroundFramingEditor: React.FC<BackgroundFramingEditorProps> = (
               Live Preview, Position &amp; Zoom
             </p>
             <p className="text-[11px] text-slate-500">
-              Drag the image below to shift left/right/up/down, or zoom in &amp; out.
+              Desktop &amp; Mobile save separately — adjusting {previewDevice} won&apos;t change{' '}
+              {previewDevice === 'desktop' ? 'mobile' : 'desktop'}.
             </p>
           </div>
         </div>
@@ -132,7 +183,7 @@ export const BackgroundFramingEditor: React.FC<BackgroundFramingEditorProps> = (
           <button
             type="button"
             onClick={handleReset}
-            title="Reset zoom & center position"
+            title={`Reset ${previewDevice} zoom & center position`}
             className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-50"
           >
             <RotateCcw className="h-3 w-3" />
@@ -153,8 +204,8 @@ export const BackgroundFramingEditor: React.FC<BackgroundFramingEditorProps> = (
             isDragging ? 'cursor-grabbing ring-2 ring-rose-400/70' : 'cursor-grab'
           } ${
             previewDevice === 'mobile'
-              ? 'aspect-[9/16] max-h-[300px] w-auto'
-              : 'aspect-video w-full max-h-[260px]'
+              ? 'h-[320px] w-[180px]'
+              : 'aspect-video w-full max-w-[460px]'
           }`}
         >
           <img
@@ -163,7 +214,11 @@ export const BackgroundFramingEditor: React.FC<BackgroundFramingEditorProps> = (
             referrerPolicy="no-referrer"
             draggable={false}
             className="pointer-events-none h-full w-full select-none object-cover"
-            style={getBackgroundImageStyle(framing.posX, framing.posY, framing.zoom)}
+            style={getBackgroundImageStyle(
+              activeFraming.posX,
+              activeFraming.posY,
+              activeFraming.zoom
+            )}
           />
 
           {/* Simulated Stage Darkness Overlay */}
@@ -178,7 +233,7 @@ export const BackgroundFramingEditor: React.FC<BackgroundFramingEditorProps> = (
               {previewTitle || 'Stage Preview Title'}
             </span>
             <span className="mt-1 text-[10px] text-white/60">
-              Drag photo to adjust framing
+              Drag photo ({previewDevice})
             </span>
           </div>
 
@@ -197,8 +252,8 @@ export const BackgroundFramingEditor: React.FC<BackgroundFramingEditorProps> = (
 
           {/* Focal Position Badge */}
           <div className="pointer-events-none absolute bottom-2 right-2 rounded bg-black/65 px-2 py-0.5 font-mono text-[10px] text-white/90 backdrop-blur-xs">
-            {Math.round(framing.zoom * 100)}% · X:{Math.round(framing.posX)}% Y:
-            {Math.round(framing.posY)}%
+            {previewDevice === 'mobile' ? 'MOB' : 'PC'} · {Math.round(activeFraming.zoom * 100)}% ·
+            X:{Math.round(activeFraming.posX)}% Y:{Math.round(activeFraming.posY)}%
           </div>
         </div>
       </div>
@@ -207,14 +262,18 @@ export const BackgroundFramingEditor: React.FC<BackgroundFramingEditorProps> = (
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <div className="mb-1 flex items-center justify-between text-[11px] font-medium text-slate-700">
-            <span>Zoom In / Zoom Out</span>
-            <span className="tabular-nums text-slate-500">{Math.round(framing.zoom * 100)}%</span>
+            <span>
+              Zoom In / Zoom Out ({previewDevice === 'mobile' ? 'Mobile' : 'Desktop'})
+            </span>
+            <span className="tabular-nums text-slate-500">
+              {Math.round(activeFraming.zoom * 100)}%
+            </span>
           </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => adjustZoom(-0.1)}
-              disabled={framing.zoom <= 1}
+              disabled={activeFraming.zoom <= 1}
               aria-label="Zoom out"
               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 disabled:opacity-40"
             >
@@ -226,28 +285,41 @@ export const BackgroundFramingEditor: React.FC<BackgroundFramingEditorProps> = (
               min={1}
               max={2.5}
               step={0.05}
-              value={framing.zoom}
+              value={activeFraming.zoom}
               onChange={(e) =>
-                onChange(clampFraming(framing.posX, framing.posY, Number(e.target.value)))
+                emitActiveUpdate(
+                  clampFraming(
+                    activeFraming.posX,
+                    activeFraming.posY,
+                    Number(e.target.value)
+                  )
+                )
               }
               className="w-full accent-rose-600"
             />
             <button
               type="button"
               onClick={() => adjustZoom(0.1)}
-              disabled={framing.zoom >= 2.5}
+              disabled={activeFraming.zoom >= 2.5}
               aria-label="Zoom in"
               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 disabled:opacity-40"
             >
               <ZoomIn className="h-3.5 w-3.5" />
             </button>
           </div>
+          {activeFraming.zoom === 1 && (
+            <p className="mt-1 text-[10px] text-slate-400">
+              Tip: Zoom in slightly above 100% if you want to shift freely in all 4 directions.
+            </p>
+          )}
         </div>
 
         <div>
           <div className="mb-1 flex items-center justify-between text-[11px] font-medium text-slate-600">
             <span>Left ↔ Right</span>
-            <span className="tabular-nums text-slate-500">{Math.round(framing.posX)}%</span>
+            <span className="tabular-nums text-slate-500">
+              {Math.round(activeFraming.posX)}%
+            </span>
           </div>
           <input
             type="range"
@@ -255,9 +327,15 @@ export const BackgroundFramingEditor: React.FC<BackgroundFramingEditorProps> = (
             min={0}
             max={100}
             step={1}
-            value={framing.posX}
+            value={activeFraming.posX}
             onChange={(e) =>
-              onChange(clampFraming(Number(e.target.value), framing.posY, framing.zoom))
+              emitActiveUpdate(
+                clampFraming(
+                  Number(e.target.value),
+                  activeFraming.posY,
+                  activeFraming.zoom
+                )
+              )
             }
             className="w-full accent-rose-600"
           />
@@ -266,7 +344,9 @@ export const BackgroundFramingEditor: React.FC<BackgroundFramingEditorProps> = (
         <div>
           <div className="mb-1 flex items-center justify-between text-[11px] font-medium text-slate-600">
             <span>Up ↕ Down</span>
-            <span className="tabular-nums text-slate-500">{Math.round(framing.posY)}%</span>
+            <span className="tabular-nums text-slate-500">
+              {Math.round(activeFraming.posY)}%
+            </span>
           </div>
           <input
             type="range"
@@ -274,9 +354,15 @@ export const BackgroundFramingEditor: React.FC<BackgroundFramingEditorProps> = (
             min={0}
             max={100}
             step={1}
-            value={framing.posY}
+            value={activeFraming.posY}
             onChange={(e) =>
-              onChange(clampFraming(framing.posX, Number(e.target.value), framing.zoom))
+              emitActiveUpdate(
+                clampFraming(
+                  activeFraming.posX,
+                  Number(e.target.value),
+                  activeFraming.zoom
+                )
+              )
             }
             className="w-full accent-rose-600"
           />

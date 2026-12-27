@@ -462,6 +462,9 @@ export const SectionManagerModule: React.FC<SectionManagerModuleProps> = ({
                             bgPosX: 50,
                             bgPosY: 50,
                             bgZoom: 1,
+                            bgMobilePosX: undefined,
+                            bgMobilePosY: undefined,
+                            bgMobileZoom: undefined,
                           },
                         })
                       }
@@ -474,6 +477,9 @@ export const SectionManagerModule: React.FC<SectionManagerModuleProps> = ({
                         posX={editingSection.styleConfig.bgPosX ?? 50}
                         posY={editingSection.styleConfig.bgPosY ?? 50}
                         zoom={editingSection.styleConfig.bgZoom ?? 1}
+                        mobilePosX={editingSection.styleConfig.bgMobilePosX}
+                        mobilePosY={editingSection.styleConfig.bgMobilePosY}
+                        mobileZoom={editingSection.styleConfig.bgMobileZoom}
                         overlayOpacity={editingSection.styleConfig.overlayOpacity ?? 0.55}
                         previewTitle={editingSection.title}
                         onChange={(next) =>
@@ -483,6 +489,9 @@ export const SectionManagerModule: React.FC<SectionManagerModuleProps> = ({
                               bgPosX: next.posX,
                               bgPosY: next.posY,
                               bgZoom: next.zoom,
+                              bgMobilePosX: next.mobilePosX,
+                              bgMobilePosY: next.mobilePosY,
+                              bgMobileZoom: next.mobileZoom,
                             },
                           })
                         }
