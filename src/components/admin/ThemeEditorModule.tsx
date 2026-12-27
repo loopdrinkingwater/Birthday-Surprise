@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Check, Plus } from 'lucide-react';
+import { encodeFramedUrl, parseFramedUrl } from '../../lib/imageFraming';
 import { BuilderState, MediaItem, ThemeConfig } from '../../types/builder';
+import { BackgroundFramingEditor } from './BackgroundFramingEditor';
 import { MediaPickerField } from './MediaPickerField';
 
 interface ThemeEditorModuleProps {
@@ -238,17 +240,34 @@ export const ThemeEditorModule: React.FC<ThemeEditorModuleProps> = ({
         </div>
 
         <div className="mt-5 grid gap-5 border-t border-slate-100 pt-5 sm:grid-cols-2">
-          <MediaPickerField
-            label="Theme Background Image (Optional)"
-            value={activeTheme.backgroundImageUrl}
-            accept="image"
-            bucket="birthday-images"
-            category="hero"
-            mediaLibrary={state.mediaLibrary}
-            onChange={(url) => updateField('backgroundImageUrl', url)}
-            onAddMedia={onAddMedia}
-            onNotify={onNotify}
-          />
+          <div className="space-y-3">
+            <MediaPickerField
+              label="Theme Background Image (Optional)"
+              value={activeTheme.backgroundImageUrl}
+              accept="image"
+              bucket="birthday-images"
+              category="hero"
+              mediaLibrary={state.mediaLibrary}
+              onChange={(url) => updateField('backgroundImageUrl', url)}
+              onAddMedia={onAddMedia}
+              onNotify={onNotify}
+            />
+            {activeTheme.backgroundImageUrl && (() => {
+              const parsed = parseFramedUrl(activeTheme.backgroundImageUrl);
+              return (
+                <BackgroundFramingEditor
+                  imageUrl={parsed.cleanUrl}
+                  posX={parsed.framing.posX}
+                  posY={parsed.framing.posY}
+                  zoom={parsed.framing.zoom}
+                  previewTitle={activeTheme.name}
+                  onChange={(next) =>
+                    updateField('backgroundImageUrl', encodeFramedUrl(parsed.cleanUrl, next))
+                  }
+                />
+              );
+            })()}
+          </div>
           <MediaPickerField
             label="Theme Background Video (Optional)"
             value={activeTheme.backgroundVideoUrl}

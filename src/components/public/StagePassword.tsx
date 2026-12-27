@@ -103,27 +103,27 @@ export const StagePassword: React.FC<StagePasswordProps> = ({
       }}
     >
       <div
-        className={`relative z-20 w-full max-w-md border border-white/15 bg-black/35 p-6 backdrop-blur-xl sm:p-8 ${
+        className={`relative z-20 w-full max-w-md border border-white/20 bg-black/15 p-6 shadow-2xl backdrop-blur-[3px] sm:p-8 ${
           shake ? 'animate-shake-error' : ''
         }`}
         style={{ borderRadius: theme.borderRadius }}
       >
         <div className="mb-6 flex flex-col items-center text-center">
           <div
-            className="mb-4 flex h-12 w-12 items-center justify-center rounded-full border border-white/20 bg-white/10"
+            className="mb-4 flex h-12 w-12 items-center justify-center rounded-full border border-white/25 bg-black/20 backdrop-blur-[2px]"
             style={{ color: theme.accentColor }}
           >
             <Lock className="h-5 w-5" />
           </div>
           <h2
-            className="mb-2 text-2xl font-semibold sm:text-3xl"
+            className="mb-2 text-2xl font-semibold drop-shadow-md sm:text-3xl"
             style={{ fontFamily: `"${theme.fontFamily}", serif` }}
           >
             {section.title}
           </h2>
-          <p className="text-sm opacity-85">{section.subtitle}</p>
+          <p className="text-sm opacity-90 drop-shadow-sm">{section.subtitle}</p>
           {section.config.hintText && (
-            <p className="mt-2 text-xs opacity-65">{section.config.hintText}</p>
+            <p className="mt-2 text-xs opacity-75 drop-shadow-sm">{section.config.hintText}</p>
           )}
         </div>
 
@@ -141,7 +141,7 @@ export const StagePassword: React.FC<StagePasswordProps> = ({
                     key={idx}
                     className="h-3.5 w-3.5 rounded-full border transition-all duration-150"
                     style={{
-                      borderColor: filled ? theme.primaryColor : 'rgba(255,255,255,0.35)',
+                      borderColor: filled ? theme.primaryColor : 'rgba(255,255,255,0.45)',
                       backgroundColor: filled ? theme.primaryColor : 'transparent',
                       transform: filled ? 'scale(1.15)' : 'scale(1)',
                     }}
@@ -153,7 +153,7 @@ export const StagePassword: React.FC<StagePasswordProps> = ({
             {errorMsg && (
               <p
                 role="alert"
-                className="mb-4 text-center text-xs font-medium text-rose-300"
+                className="mb-4 text-center text-xs font-medium text-rose-300 drop-shadow-sm"
               >
                 {errorMsg}
               </p>
@@ -166,7 +166,7 @@ export const StagePassword: React.FC<StagePasswordProps> = ({
                   key={digit}
                   type="button"
                   onClick={() => handleDigit(digit)}
-                  className="flex h-14 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-lg font-medium tabular-nums text-white transition hover:bg-white/20 active:scale-95 focus-visible:outline-2 focus-visible:outline-white"
+                  className="flex h-14 items-center justify-center rounded-xl border border-white/20 bg-black/20 text-lg font-medium tabular-nums text-white backdrop-blur-[2px] transition hover:bg-white/20 active:scale-95 focus-visible:outline-2 focus-visible:outline-white"
                 >
                   {digit}
                 </button>
@@ -176,7 +176,7 @@ export const StagePassword: React.FC<StagePasswordProps> = ({
                 type="button"
                 onClick={handleClear}
                 aria-label="Clear PIN"
-                className="flex h-14 items-center justify-center gap-1 rounded-xl border border-white/15 bg-white/5 text-xs font-medium text-white/80 transition hover:bg-white/15 active:scale-95"
+                className="flex h-14 items-center justify-center gap-1 rounded-xl border border-white/20 bg-black/15 text-xs font-medium text-white/85 backdrop-blur-[2px] transition hover:bg-white/15 active:scale-95"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span>Clear</span>
@@ -185,7 +185,7 @@ export const StagePassword: React.FC<StagePasswordProps> = ({
               <button
                 type="button"
                 onClick={() => handleDigit('0')}
-                className="flex h-14 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-lg font-medium tabular-nums text-white transition hover:bg-white/20 active:scale-95"
+                className="flex h-14 items-center justify-center rounded-xl border border-white/20 bg-black/20 text-lg font-medium tabular-nums text-white backdrop-blur-[2px] transition hover:bg-white/20 active:scale-95"
               >
                 0
               </button>
@@ -194,7 +194,7 @@ export const StagePassword: React.FC<StagePasswordProps> = ({
                 type="button"
                 onClick={handleDelete}
                 aria-label="Delete last digit"
-                className="flex h-14 items-center justify-center gap-1 rounded-xl border border-white/15 bg-white/5 text-xs font-medium text-white/80 transition hover:bg-white/15 active:scale-95"
+                className="flex h-14 items-center justify-center gap-1 rounded-xl border border-white/20 bg-black/15 text-xs font-medium text-white/85 backdrop-blur-[2px] transition hover:bg-white/15 active:scale-95"
               >
                 <Delete className="h-4 w-4" />
                 <span>Del</span>

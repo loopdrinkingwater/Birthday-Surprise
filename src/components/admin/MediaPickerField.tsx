@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Film, Image as ImageIcon, Music, Trash2, Upload } from 'lucide-react';
+import { getBackgroundImageStyle, parseFramedUrl } from '../../lib/imageFraming';
 import { storageService } from '../../services/storageService';
 import { MediaBucket, MediaItem } from '../../types/builder';
 
@@ -30,6 +31,9 @@ export const MediaPickerField: React.FC<MediaPickerFieldProps> = ({
 }) => {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
+
+  const parsedValue = parseFramedUrl(value);
+  const displayUrl = parsedValue.cleanUrl;
 
   const acceptAttr =
     accept === 'image'
@@ -80,17 +84,17 @@ export const MediaPickerField: React.FC<MediaPickerFieldProps> = ({
   };
 
   const isVideoValue =
-    Boolean(value) &&
-    (/\.(mp4|webm|mov)(\?|$)/i.test(value) || value.startsWith('data:video/'));
+    Boolean(displayUrl) &&
+    (/\.(mp4|webm|mov)(\?|$)/i.test(displayUrl) || displayUrl.startsWith('data:video/'));
   const isAudioValue =
-    Boolean(value) &&
-    (/\.(mp3|wav|ogg|aac|m4a)(\?|$)/i.test(value) || value.startsWith('data:audio/'));
+    Boolean(displayUrl) &&
+    (/\.(mp3|wav|ogg|aac|m4a)(\?|$)/i.test(displayUrl) || displayUrl.startsWith('data:audio/'));
 
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
         <label className="block text-xs font-medium text-slate-700">{label}</label>
-        {value && (
+        {displayUrl && (
           <button
             type="button"
             onClick={() => onChange('')}
@@ -102,20 +106,27 @@ export const MediaPickerField: React.FC<MediaPickerFieldProps> = ({
         )}
       </div>
 
-      {value && (
+      {displayUrl && (
         <div className="overflow-hidden rounded-lg border border-slate-200 bg-slate-50 p-2">
           {isVideoValue ? (
-            <video src={value} controls className="max-h-36 w-full rounded object-contain" />
+            <video src={displayUrl} controls className="max-h-36 w-full rounded object-contain" />
           ) : isAudioValue ? (
-            <audio src={value} controls className="w-full" />
+            <audio src={displayUrl} controls className="w-full" />
           ) : (
             <div className="flex items-center gap-3">
-              <img
-                src={value}
-                alt={label}
-                referrerPolicy="no-referrer"
-                className="h-20 w-32 shrink-0 rounded-md object-cover bg-slate-200"
-              />
+              <div className="h-20 w-32 shrink-0 overflow-hidden rounded-md bg-slate-200">
+                <img
+                  src={displayUrl}
+                  alt={label}
+                  referrerPolicy="no-referrer"
+                  className="h-full w-full object-cover"
+                  style={getBackgroundImageStyle(
+                    parsedValue.framing.posX,
+                    parsedValue.framing.posY,
+                    parsedValue.framing.zoom
+                  )}
+                />
+              </div>
               <span className="truncate text-xs font-medium text-slate-600">
                 Active preview
               </span>
@@ -127,7 +138,7 @@ export const MediaPickerField: React.FC<MediaPickerFieldProps> = ({
       <div className="flex flex-col gap-2 sm:flex-row">
         <input
           type="text"
-          value={value}
+          value={displayUrl}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
           className="w-full flex-1 rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-900 focus:border-rose-500 focus:outline-none"

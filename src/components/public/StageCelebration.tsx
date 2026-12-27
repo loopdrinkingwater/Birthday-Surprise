@@ -438,60 +438,94 @@ export const StageCelebration: React.FC<StageCelebrationProps> = ({
           </div>
         )}
 
-        {/* Step 2: All candles blown out -> Make a Wish input bar */}
+        {/* Step 2: All candles blown out -> Make a Wish input bar with subtle rotating neon border */}
         {allCandlesOut && !wishSubmitted && (
-          <form
-            onSubmit={(e) => void handleWishSubmit(e)}
-            className="animate-fade-in-up w-full max-w-lg border border-white/20 bg-black/45 p-5 text-left shadow-2xl backdrop-blur-md"
-            style={{ borderRadius: theme.borderRadius }}
-          >
-            <div className="mb-3 flex items-center gap-2">
-              <Sparkles
-                className="animate-star-twinkle h-4 w-4 shrink-0"
-                style={{ color: theme.accentColor }}
-              />
-              <label
-                htmlFor="birthday-wish-input"
-                className="text-sm font-semibold tracking-wide text-white"
-              >
-                Make a Wish
-              </label>
-            </div>
-
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-stretch">
-              <input
-                id="birthday-wish-input"
-                type="text"
-                value={wishText}
-                onChange={(e) => setWishText(e.target.value)}
-                placeholder="Write your birthday wish here..."
-                maxLength={2000}
-                autoFocus
-                className="min-h-[46px] flex-1 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-sm text-white placeholder:text-white/55 focus:border-white/50 focus:outline-none"
-              />
-              <button
-                type="submit"
-                disabled={submittingWish || wishText.trim().length === 0}
-                className="inline-flex min-h-[46px] items-center justify-center gap-2 px-6 py-2.5 text-sm font-semibold text-white shadow-lg transition hover:scale-[1.02] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap shrink-0"
+          <div className="animate-fade-in-up relative w-full max-w-lg">
+            {/* Soft, restrained traveling neon glow behind the border */}
+            <div
+              className="pointer-events-none absolute -inset-[2px] flex items-center justify-center overflow-hidden opacity-35 blur-[6px]"
+              style={{ borderRadius: theme.borderRadius }}
+              aria-hidden="true"
+            >
+              <div
+                className="h-[760px] w-[760px] shrink-0 animate-wish-border-spin"
                 style={{
-                  backgroundColor: theme.primaryColor,
-                  borderRadius:
-                    theme.buttonStyle === 'pill'
-                      ? '9999px'
-                      : theme.buttonStyle === 'sharp'
-                      ? '4px'
-                      : theme.borderRadius,
+                  background: `conic-gradient(from 0deg, transparent 0deg, transparent 255deg, ${theme.primaryColor}88 295deg, ${theme.accentColor}cc 326deg, ${theme.primaryColor}88 350deg, transparent 360deg)`,
                 }}
-              >
-                <Send className="h-4 w-4" />
-                <span>{submittingWish ? 'Sending...' : 'Send Wish'}</span>
-              </button>
+              />
             </div>
 
-            {wishError && (
-              <p className="mt-2.5 text-xs text-rose-300">{wishError}</p>
-            )}
-          </form>
+            {/* Crisp 1.5px rotating neon light track around all four edges */}
+            <div
+              className="relative overflow-hidden p-[1.5px] shadow-2xl"
+              style={{ borderRadius: theme.borderRadius }}
+            >
+              <div
+                className="pointer-events-none absolute inset-0 flex items-center justify-center"
+                aria-hidden="true"
+              >
+                <div
+                  className="h-[760px] w-[760px] shrink-0 animate-wish-border-spin"
+                  style={{
+                    background: `conic-gradient(from 0deg, rgba(255,255,255,0.14) 0deg, rgba(255,255,255,0.14) 255deg, ${theme.primaryColor}99 295deg, ${theme.accentColor}d9 326deg, ${theme.primaryColor}99 350deg, rgba(255,255,255,0.14) 360deg)`,
+                  }}
+                />
+              </div>
+
+              <form
+                onSubmit={(e) => void handleWishSubmit(e)}
+                className="relative z-10 w-full bg-[#150a13]/90 p-5 text-left backdrop-blur-xl"
+                style={{ borderRadius: `calc(${theme.borderRadius} - 1.5px)` }}
+              >
+                <div className="mb-3 flex items-center gap-2">
+                  <Sparkles
+                    className="animate-star-twinkle h-4 w-4 shrink-0"
+                    style={{ color: theme.accentColor }}
+                  />
+                  <label
+                    htmlFor="birthday-wish-input"
+                    className="text-sm font-semibold tracking-wide text-white"
+                  >
+                    Make a Wish
+                  </label>
+                </div>
+
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-stretch">
+                  <input
+                    id="birthday-wish-input"
+                    type="text"
+                    value={wishText}
+                    onChange={(e) => setWishText(e.target.value)}
+                    placeholder="Write your birthday wish here..."
+                    maxLength={2000}
+                    autoFocus
+                    className="min-h-[46px] flex-1 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-sm text-white placeholder:text-white/55 focus:border-white/50 focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={submittingWish || wishText.trim().length === 0}
+                    className="inline-flex min-h-[46px] items-center justify-center gap-2 px-6 py-2.5 text-sm font-semibold text-white shadow-lg transition hover:scale-[1.02] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap shrink-0"
+                    style={{
+                      backgroundColor: theme.primaryColor,
+                      borderRadius:
+                        theme.buttonStyle === 'pill'
+                          ? '9999px'
+                          : theme.buttonStyle === 'sharp'
+                          ? '4px'
+                          : theme.borderRadius,
+                    }}
+                  >
+                    <Send className="h-4 w-4" />
+                    <span>{submittingWish ? 'Sending...' : 'Send Wish'}</span>
+                  </button>
+                </div>
+
+                {wishError && (
+                  <p className="mt-2.5 text-xs text-rose-300">{wishError}</p>
+                )}
+              </form>
+            </div>
+          </div>
         )}
 
         {/* Step 3: Wish submitted -> Celestial stars animation + Read My Letter button */}

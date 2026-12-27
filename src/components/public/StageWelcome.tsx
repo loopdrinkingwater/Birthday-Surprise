@@ -1,5 +1,6 @@
 import React from 'react';
 import { ArrowRight } from 'lucide-react';
+import { getBackgroundImageStyle, parseFramedUrl } from '../../lib/imageFraming';
 import { SiteSection, ThemeConfig } from '../../types/builder';
 
 interface StageWelcomeProps {
@@ -16,6 +17,7 @@ export const StageWelcome: React.FC<StageWelcomeProps> = ({
   onStart,
 }) => {
   const kicker = section.config.kicker || `For ${nickname}`;
+  const parsedWelcomeImg = parseFramedUrl(section.backgroundImageUrl);
 
   return (
     <section
@@ -27,13 +29,18 @@ export const StageWelcome: React.FC<StageWelcomeProps> = ({
             : undefined,
       }}
     >
-      {section.backgroundType === 'image' && section.backgroundImageUrl && (
+      {section.backgroundType === 'image' && parsedWelcomeImg.cleanUrl && (
         <>
           <img
-            src={section.backgroundImageUrl}
+            src={parsedWelcomeImg.cleanUrl}
             alt={section.title}
             referrerPolicy="no-referrer"
             className="absolute inset-0 h-full w-full object-cover"
+            style={getBackgroundImageStyle(
+              section.styleConfig.bgPosX ?? parsedWelcomeImg.framing.posX,
+              section.styleConfig.bgPosY ?? parsedWelcomeImg.framing.posY,
+              section.styleConfig.bgZoom ?? parsedWelcomeImg.framing.zoom
+            )}
           />
           <div
             className="absolute inset-0 bg-gradient-to-b from-black/70 via-black/55 to-black/80"

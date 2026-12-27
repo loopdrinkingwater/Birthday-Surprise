@@ -9,6 +9,7 @@ import {
   Plus,
   Trash2,
 } from 'lucide-react';
+import { parseFramedUrl } from '../../lib/imageFraming';
 import {
   BackgroundType,
   BuilderState,
@@ -16,6 +17,7 @@ import {
   SectionType,
   SiteSection,
 } from '../../types/builder';
+import { BackgroundFramingEditor } from './BackgroundFramingEditor';
 import { MediaPickerField } from './MediaPickerField';
 
 interface SectionManagerModuleProps {
@@ -232,6 +234,8 @@ export const SectionManagerModule: React.FC<SectionManagerModuleProps> = ({
                         <p className="text-xs text-slate-500">
                           {sec.config?.stageVariant === 'proposal'
                             ? 'Proposal Question'
+                            : sec.config?.stageVariant === 'confession'
+                            ? 'Honest Confession'
                             : SECTION_TYPE_LABELS[sec.sectionType]}{' '}
                           · {sec.isEnabled && sec.isVisible ? 'Visible' : 'Hidden'}
                         </p>
@@ -442,7 +446,7 @@ export const SectionManagerModule: React.FC<SectionManagerModuleProps> = ({
                 )}
 
                 {editingSection.backgroundType === 'image' && (
-                  <div className="sm:col-span-2">
+                  <div className="sm:col-span-2 space-y-3">
                     <MediaPickerField
                       label="Section Background Image"
                       value={editingSection.backgroundImageUrl}
@@ -450,10 +454,48 @@ export const SectionManagerModule: React.FC<SectionManagerModuleProps> = ({
                       bucket="birthday-images"
                       category="hero"
                       mediaLibrary={state.mediaLibrary}
-                      onChange={(url) => updateEditing({ backgroundImageUrl: url })}
+                      onChange={(url) =>
+                        updateEditing({
+                          backgroundImageUrl: url,
+                          styleConfig: {
+                            ...editingSection.styleConfig,
+                            bgPosX: 50,
+                            bgPosY: 50,
+                            bgZoom: 1,
+                          },
+                        })
+                      }
                       onAddMedia={onAddMedia}
                       onNotify={onNotify}
                     />
+                    {editingSection.backgroundImageUrl && (
+                      <BackgroundFramingEditor
+                        imageUrl={parseFramedUrl(editingSection.backgroundImageUrl).cleanUrl}
+                        posX={editingSection.styleConfig.bgPosX ?? 50}
+                        posY={editingSection.styleConfig.bgPosY ?? 50}
+                        zoom={editingSection.styleConfig.bgZoom ?? 1}
+                        overlayOpacity={editingSection.styleConfig.overlayOpacity ?? 0.55}
+                        previewTitle={editingSection.title}
+                        onChange={(next) =>
+                          updateEditing({
+                            styleConfig: {
+                              ...editingSection.styleConfig,
+                              bgPosX: next.posX,
+                              bgPosY: next.posY,
+                              bgZoom: next.zoom,
+                            },
+                          })
+                        }
+                        onOverlayChange={(opacity) =>
+                          updateEditing({
+                            styleConfig: {
+                              ...editingSection.styleConfig,
+                              overlayOpacity: opacity,
+                            },
+                          })
+                        }
+                      />
+                    )}
                   </div>
                 )}
 
@@ -590,7 +632,8 @@ export const SectionManagerModule: React.FC<SectionManagerModuleProps> = ({
                 )}
 
                 {((editingSection.sectionType === 'custom_text' &&
-                  editingSection.config?.stageVariant !== 'proposal') ||
+                  editingSection.config?.stageVariant !== 'proposal' &&
+                  editingSection.config?.stageVariant !== 'confession') ||
                   editingSection.sectionType === 'media_showcase') && (
                   <>
                     <div className="sm:col-span-2">

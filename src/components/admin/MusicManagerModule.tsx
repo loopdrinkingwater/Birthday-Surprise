@@ -14,10 +14,20 @@ interface MusicManagerModuleProps {
   onNotify: (msg: string, type: 'success' | 'error') => void;
 }
 
+type SecondaryMusicConfigKey =
+  | 'proposalAcceptedMusicUrl'
+  | 'finalOpenedMusicUrl'
+  | 'confessionAcceptedMusicUrl';
+
 type TrimTarget =
   | { kind: 'default' }
   | { kind: 'section'; key: string; label: string }
-  | { kind: 'proposal_accepted'; sectionId: string; label: string };
+  | {
+      kind: 'secondary_stage_music';
+      configKey: SecondaryMusicConfigKey;
+      sectionId: string;
+      label: string;
+    };
 
 export const MusicManagerModule: React.FC<MusicManagerModuleProps> = ({
   state,
@@ -85,12 +95,13 @@ export const MusicManagerModule: React.FC<MusicManagerModuleProps> = ({
         storagePath: res.item.storagePath,
       });
       onNotify(`Uploaded & set "${res.item.caption}" as Default Track.`, 'success');
-    } else if (trimSession.target.kind === 'proposal_accepted') {
+    } else if (trimSession.target.kind === 'secondary_stage_music') {
       const targetSecId = trimSession.target.sectionId;
+      const configKey = trimSession.target.configKey;
       onUpdateSections(
         state.sections.map((s) =>
           s.id === targetSecId
-            ? { ...s, config: { ...s.config, proposalAcceptedMusicUrl: res.item!.publicUrl } }
+            ? { ...s, config: { ...s.config, [configKey]: res.item!.publicUrl } }
             : s
         )
       );
@@ -314,14 +325,44 @@ export const MusicManagerModule: React.FC<MusicManagerModuleProps> = ({
         <div className="space-y-3">
           {sortedSections.map((sec, idx) => {
             const isProposal = sec.config?.stageVariant === 'proposal';
+            const isConfession = sec.config?.stageVariant === 'confession';
+            const isFinalSurprise = sec.sectionType === 'final_surprise';
+            const hasSecondaryTrack = isProposal || isConfession || isFinalSurprise;
+
+            const secondaryConfigKey: SecondaryMusicConfigKey = isProposal
+              ? 'proposalAcceptedMusicUrl'
+              : isConfession
+              ? 'confessionAcceptedMusicUrl'
+              : 'finalOpenedMusicUrl';
+
+            const beforeTag = isProposal
+              ? '(Before Clicking "Yes")'
+              : isConfession
+              ? '(Before "Ok, Mene Nilam")'
+              : isFinalSurprise
+              ? '(Before "Open Final Keepsake")'
+              : '';
+
+            const afterHeading = isProposal
+              ? '↳ After Clicking "Yes" (Celebration Song)'
+              : isConfession
+              ? '↳ After Clicking "Ok, Mene Nilam ❤️" (Accepted Song)'
+              : '↳ After Clicking "Open Final Keepsake" (Reveal Song)';
+
+            const afterShortLabel = isProposal
+              ? 'After Yes'
+              : isConfession
+              ? 'After Ok, Mene Nilam'
+              : 'After Open Final Keepsake';
+
             const assignedUrl = m.sectionTracks[sec.id] || '';
             const isMuted = assignedUrl === '__mute__';
             const isCustom = Boolean(assignedUrl && !isMuted);
 
-            const postYesUrl = sec.config?.proposalAcceptedMusicUrl || '';
-            const isPostYesMuted = postYesUrl === '__mute__';
-            const isPostYesCustom = Boolean(postYesUrl && !isPostYesMuted);
-            const postYesPreviewKey = `${sec.id}:after_yes`;
+            const secondaryUrl = (hasSecondaryTrack ? sec.config?.[secondaryConfigKey] : '') || '';
+            const isSecondaryMuted = secondaryUrl === '__mute__';
+            const isSecondaryCustom = Boolean(secondaryUrl && !isSecondaryMuted);
+            const secondaryPreviewKey = `${sec.id}:secondary`;
 
             return (
               <div key={sec.id} className="space-y-2">
@@ -333,9 +374,9 @@ export const MusicManagerModule: React.FC<MusicManagerModuleProps> = ({
                       </span>
                       <span className="truncate text-xs font-semibold text-slate-900">
                         {sec.title || sec.sectionType}
-                        {isProposal && (
+                        {beforeTag && (
                           <span className="ml-1.5 font-normal text-slate-500">
-                            (Before Clicking &ldquo;Yes&rdquo;)
+                            {beforeTag}
                           </span>
                         )}
                       </span>
@@ -378,8 +419,8 @@ export const MusicManagerModule: React.FC<MusicManagerModuleProps> = ({
                         openFilePickerForTarget({
                           kind: 'section',
                           key: sec.id,
-                          label: isProposal
-                            ? `${sec.title || 'Proposal'} — Before Yes`
+                          label: beforeTag
+                            ? `${sec.title || sec.sectionType} — ${beforeTag}`
                             : sec.title || sec.sectionType,
                         })
                       }
@@ -418,12 +459,12 @@ export const MusicManagerModule: React.FC<MusicManagerModuleProps> = ({
                               target: {
                                 kind: 'section',
                                 key: sec.id,
-                                label: isProposal
-                                  ? `${sec.title || 'Proposal'} — Before Yes`
+                                label: beforeTag
+                                  ? `${sec.title || sec.sectionType} — ${beforeTag}`
                                   : sec.title || sec.sectionType,
                               },
-                              label: isProposal
-                                ? `${sec.title || 'Proposal'} — Before Yes`
+                              label: beforeTag
+                                ? `${sec.title || sec.sectionType} — ${beforeTag}`
                                 : sec.title || sec.sectionType,
                             })
                           }
@@ -450,28 +491,26 @@ export const MusicManagerModule: React.FC<MusicManagerModuleProps> = ({
                   </div>
                 </div>
 
-                {isProposal && (
+                {hasSecondaryTrack && (
                   <div className="ml-4 flex flex-col justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50/50 p-3.5 sm:ml-7 lg:flex-row lg:items-center">
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold text-slate-900">
-                        ↳ After Clicking &ldquo;Yes&rdquo; (Celebration Song)
-                      </p>
+                      <p className="text-xs font-semibold text-slate-900">{afterHeading}</p>
                       <p className="mt-0.5 text-[11px] text-slate-500">
-                        {isPostYesMuted
-                          ? 'Muted after clicking Yes'
-                          : isPostYesCustom
-                          ? `Celebration song: ${
-                              audioFiles.find((a) => a.publicUrl === postYesUrl)?.caption ||
+                        {isSecondaryMuted
+                          ? `Muted ${afterShortLabel}`
+                          : isSecondaryCustom
+                          ? `Second song: ${
+                              audioFiles.find((a) => a.publicUrl === secondaryUrl)?.caption ||
                               'Custom audio track'
                             }`
-                          : 'Keeps the same Before-Yes song playing'}
+                          : 'Keeps the same stage song playing'}
                       </p>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
                       <select
-                        aria-label={`After Yes song for ${sec.title}`}
-                        value={postYesUrl}
+                        aria-label={`${afterShortLabel} song for ${sec.title}`}
+                        value={secondaryUrl}
                         onChange={(e) =>
                           onUpdateSections(
                             state.sections.map((s) =>
@@ -480,7 +519,7 @@ export const MusicManagerModule: React.FC<MusicManagerModuleProps> = ({
                                     ...s,
                                     config: {
                                       ...s.config,
-                                      proposalAcceptedMusicUrl: e.target.value,
+                                      [secondaryConfigKey]: e.target.value,
                                     },
                                   }
                                 : s
@@ -490,7 +529,7 @@ export const MusicManagerModule: React.FC<MusicManagerModuleProps> = ({
                         className="min-w-[180px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700"
                       >
                         <option value="">Keep Same Song (No Change)</option>
-                        <option value="__mute__">Mute Music After Yes</option>
+                        <option value="__mute__">Mute Music ({afterShortLabel})</option>
                         {audioFiles.map((a) => (
                           <option key={a.id} value={a.publicUrl}>
                             {a.caption || a.originalName}
@@ -502,9 +541,10 @@ export const MusicManagerModule: React.FC<MusicManagerModuleProps> = ({
                         type="button"
                         onClick={() =>
                           openFilePickerForTarget({
-                            kind: 'proposal_accepted',
+                            kind: 'secondary_stage_music',
+                            configKey: secondaryConfigKey,
                             sectionId: sec.id,
-                            label: `${sec.title || 'Proposal'} — After Yes`,
+                            label: `${sec.title || sec.sectionType} — ${afterShortLabel}`,
                           })
                         }
                         className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-rose-600 px-3 text-xs font-semibold text-white transition hover:bg-rose-700 whitespace-nowrap shrink-0"
@@ -513,15 +553,15 @@ export const MusicManagerModule: React.FC<MusicManagerModuleProps> = ({
                         <span>Upload &amp; Trim</span>
                       </button>
 
-                      {isPostYesCustom && (
+                      {isSecondaryCustom && (
                         <>
                           <button
                             type="button"
-                            onClick={() => void toggleTestPlay(postYesPreviewKey, postYesUrl)}
-                            title="Preview After-Yes song"
+                            onClick={() => void toggleTestPlay(secondaryPreviewKey, secondaryUrl)}
+                            title={`Preview ${afterShortLabel} song`}
                             className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                           >
-                            {previewKey === postYesPreviewKey ? (
+                            {previewKey === secondaryPreviewKey ? (
                               <Square className="h-3.5 w-3.5 text-rose-600" />
                             ) : (
                               <Play className="h-3.5 w-3.5 text-rose-600" />
@@ -533,20 +573,21 @@ export const MusicManagerModule: React.FC<MusicManagerModuleProps> = ({
                             onClick={() =>
                               setTrimSession({
                                 source: {
-                                  url: postYesUrl,
+                                  url: secondaryUrl,
                                   fileName:
-                                    audioFiles.find((a) => a.publicUrl === postYesUrl)?.caption ||
-                                    `${sec.title || 'proposal'}_after_yes`,
+                                    audioFiles.find((a) => a.publicUrl === secondaryUrl)
+                                      ?.caption || `${sec.title || 'stage'}_after`,
                                 },
                                 target: {
-                                  kind: 'proposal_accepted',
+                                  kind: 'secondary_stage_music',
+                                  configKey: secondaryConfigKey,
                                   sectionId: sec.id,
-                                  label: `${sec.title || 'Proposal'} — After Yes`,
+                                  label: `${sec.title || sec.sectionType} — ${afterShortLabel}`,
                                 },
-                                label: `${sec.title || 'Proposal'} — After Yes`,
+                                label: `${sec.title || sec.sectionType} — ${afterShortLabel}`,
                               })
                             }
-                            title="Re-trim After-Yes song"
+                            title={`Re-trim ${afterShortLabel} song`}
                             className="inline-flex h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                           >
                             <Scissors className="h-3.5 w-3.5 text-rose-600" />
@@ -560,7 +601,7 @@ export const MusicManagerModule: React.FC<MusicManagerModuleProps> = ({
                                   s.id === sec.id
                                     ? {
                                         ...s,
-                                        config: { ...s.config, proposalAcceptedMusicUrl: '' },
+                                        config: { ...s.config, [secondaryConfigKey]: '' },
                                       }
                                     : s
                                 )

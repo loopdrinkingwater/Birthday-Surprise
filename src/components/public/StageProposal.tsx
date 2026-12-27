@@ -289,7 +289,11 @@ export const StageProposal: React.FC<StageProposalProps> = ({
                 className="mt-8 inline-flex min-h-[46px] items-center gap-2 border border-white/25 bg-white/15 px-7 py-3 text-sm font-semibold text-white backdrop-blur-md transition hover:bg-white/25 whitespace-nowrap shrink-0"
                 style={{ borderRadius: buttonBorderRadius }}
               >
-                <span>{section.buttonText || 'Continue'}</span>
+                <span>
+                  {!section.buttonText || section.buttonText.toLowerCase().includes('replay')
+                    ? 'One Honest Word'
+                    : section.buttonText}
+                </span>
                 <ArrowRight className="h-4 w-4" />
               </button>
             ) : (

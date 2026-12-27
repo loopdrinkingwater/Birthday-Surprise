@@ -98,6 +98,9 @@ export interface SectionStyleConfig {
   customTextColor?: string;
   overlayOpacity?: number;
   paddingScale?: 'compact' | 'normal' | 'spacious';
+  bgPosX?: number;
+  bgPosY?: number;
+  bgZoom?: number;
 }
 
 export interface SectionConfig {
@@ -129,19 +132,25 @@ export interface SectionConfig {
   hiddenMessage?: string;
   spotlightImageUrl?: string;
   spotlightVideoUrl?: string;
+  finalOpenedMusicUrl?: string;
   nextStageButtonText?: string;
   videoButtonText?: string;
   // Video Surprise Page
   videoUrl?: string;
   videoPosterUrl?: string;
   autoPauseMusic?: boolean;
-  // Custom / Proposal sections
-  stageVariant?: 'proposal';
+  // Custom / Proposal & Confession sections
+  stageVariant?: 'proposal' | 'confession';
   proposalYesText?: string;
   proposalNoText?: string;
   proposalAcceptedTitle?: string;
   proposalAcceptedMessage?: string;
   proposalAcceptedMusicUrl?: string;
+  confessionAcceptText?: string;
+  confessionNoText?: string;
+  confessionAcceptedTitle?: string;
+  confessionAcceptedMessage?: string;
+  confessionAcceptedMusicUrl?: string;
   bodyContent?: string;
   quoteAuthor?: string;
   mediaUrl?: string;

@@ -9,7 +9,9 @@ import {
   Plus,
   Trash2,
 } from 'lucide-react';
+import { encodeFramedUrl, parseFramedUrl } from '../../lib/imageFraming';
 import { BuilderState, MediaItem, SitePage } from '../../types/builder';
+import { BackgroundFramingEditor } from './BackgroundFramingEditor';
 import { MediaPickerField } from './MediaPickerField';
 
 interface PageBuilderModuleProps {
@@ -301,7 +303,7 @@ export const PageBuilderModule: React.FC<PageBuilderModuleProps> = ({
                 </div>
               </div>
 
-              <div className="sm:col-span-2">
+              <div className="sm:col-span-2 space-y-3">
                 <MediaPickerField
                   label="Page Background Image (Optional)"
                   value={selectedPage.backgroundImageUrl}
@@ -313,6 +315,23 @@ export const PageBuilderModule: React.FC<PageBuilderModuleProps> = ({
                   onAddMedia={onAddMedia}
                   onNotify={onNotify}
                 />
+                {selectedPage.backgroundImageUrl && (() => {
+                  const parsed = parseFramedUrl(selectedPage.backgroundImageUrl);
+                  return (
+                    <BackgroundFramingEditor
+                      imageUrl={parsed.cleanUrl}
+                      posX={parsed.framing.posX}
+                      posY={parsed.framing.posY}
+                      zoom={parsed.framing.zoom}
+                      previewTitle={selectedPage.title}
+                      onChange={(next) =>
+                        updateSelected({
+                          backgroundImageUrl: encodeFramedUrl(parsed.cleanUrl, next),
+                        })
+                      }
+                    />
+                  );
+                })()}
               </div>
 
               <div className="sm:col-span-2">

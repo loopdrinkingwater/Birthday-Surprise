@@ -2,12 +2,14 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Lock, Settings } from 'lucide-react';
 import { audioEngine } from '../lib/audioEngine';
+import { getBackgroundImageStyle, parseFramedUrl } from '../lib/imageFraming';
 import { authService } from '../services/authService';
 import { siteService } from '../services/siteService';
 import { PublicBundleResponse, SiteSection, SiteSnapshot, ThemeConfig } from '../types/builder';
 import { AmbientEffectsCanvas } from '../components/public/AmbientEffectsCanvas';
 import { CustomSectionRenderer } from '../components/public/CustomSectionRenderer';
 import { StageCelebration } from '../components/public/StageCelebration';
+import { StageConfession } from '../components/public/StageConfession';
 import { StageFinalSurprise } from '../components/public/StageFinalSurprise';
 import { StageGallery } from '../components/public/StageGallery';
 import { StageGiftReveal } from '../components/public/StageGiftReveal';
@@ -42,6 +44,8 @@ export const PublicSite: React.FC<PublicSiteProps> = ({
   const [isMusicPlaying, setIsMusicPlaying] = useState(false);
   const [volume, setVolume] = useState(0.55);
   const [proposalAccepted, setProposalAccepted] = useState(false);
+  const [finalRevealed, setFinalRevealed] = useState(false);
+  const [confessionAccepted, setConfessionAccepted] = useState(false);
   const [isVideoFullscreen, setIsVideoFullscreen] = useState(false);
   const musicUnlockedRef = useRef(false);
   const pausedByVideoRef = useRef(false);
@@ -149,6 +153,8 @@ export const PublicSite: React.FC<PublicSiteProps> = ({
   useEffect(() => {
     setCurrentIndex(0);
     setProposalAccepted(false);
+    setFinalRevealed(false);
+    setConfessionAccepted(false);
     setIsVideoFullscreen(false);
   }, [activePage?.id]);
 
@@ -191,6 +197,12 @@ export const PublicSite: React.FC<PublicSiteProps> = ({
 
   const currentSection = pageSections[Math.min(currentIndex, Math.max(0, pageSections.length - 1))];
 
+  useEffect(() => {
+    setProposalAccepted(false);
+    setFinalRevealed(false);
+    setConfessionAccepted(false);
+  }, [currentSection?.id]);
+
   // Handle section-specific and page-specific music tracks cleanly across stage transitions
   useEffect(() => {
     if (!snapshot || !currentSection) return;
@@ -210,14 +222,20 @@ export const PublicSite: React.FC<PublicSiteProps> = ({
     if (pausedByVideoRef.current && currentSection.sectionType === 'video_surprise') return;
 
     const isProposalStage = currentSection.config?.stageVariant === 'proposal';
-    const acceptedTrack =
+    const isConfessionStage = currentSection.config?.stageVariant === 'confession';
+    const isFinalStage = currentSection.sectionType === 'final_surprise';
+    const secondaryTrack =
       isProposalStage && proposalAccepted
         ? currentSection.config.proposalAcceptedMusicUrl || ''
+        : isConfessionStage && confessionAccepted
+        ? currentSection.config.confessionAcceptedMusicUrl || ''
+        : isFinalStage && finalRevealed
+        ? currentSection.config.finalOpenedMusicUrl || ''
         : '';
 
     const sectionTrack = snapshot.music.sectionTracks[currentSection.id];
     const pageTrack = activePage ? snapshot.music.sectionTracks[`page:${activePage.id}`] : '';
-    const targetUrl = acceptedTrack || sectionTrack || pageTrack || snapshot.music.trackUrl;
+    const targetUrl = secondaryTrack || sectionTrack || pageTrack || snapshot.music.trackUrl;
 
     if (targetUrl === '__mute__') {
       if (audioEngine.getPlaying()) {
@@ -232,7 +250,16 @@ export const PublicSite: React.FC<PublicSiteProps> = ({
         setIsMusicPlaying(ok);
       });
     }
-  }, [currentSection?.id, activePage?.id, isMusicPlaying, proposalAccepted, snapshot, volume]);
+  }, [
+    currentSection?.id,
+    activePage?.id,
+    isMusicPlaying,
+    proposalAccepted,
+    finalRevealed,
+    confessionAccepted,
+    snapshot,
+    volume,
+  ]);
 
   const advanceStage = () => {
     if (currentIndex < pageSections.length - 1) {
@@ -438,6 +465,32 @@ export const PublicSite: React.FC<PublicSiteProps> = ({
             nickname={snapshot.settings.nickname}
             nextStageType={nextStage?.sectionType}
             onRevealKeepsake={() => {
+              setFinalRevealed(true);
+              musicUnlockedRef.current = true;
+              pausedByVideoRef.current = false;
+
+              if (snapshot.music.isEnabled) {
+                const postOpenUrl = section.config.finalOpenedMusicUrl || '';
+                const sectionTrack = snapshot.music.sectionTracks[section.id];
+                const pageTrack = activePage
+                  ? snapshot.music.sectionTracks[`page:${activePage.id}`]
+                  : '';
+                const targetUrl =
+                  postOpenUrl || sectionTrack || pageTrack || snapshot.music.trackUrl;
+
+                if (targetUrl === '__mute__') {
+                  audioEngine.stop();
+                  setIsMusicPlaying(false);
+                } else if (
+                  targetUrl !== audioEngine.getCurrentUrl() ||
+                  !audioEngine.getPlaying()
+                ) {
+                  void audioEngine.start(targetUrl, volume).then((ok) => {
+                    setIsMusicPlaying(ok);
+                  });
+                }
+              }
+
               setConfettiTrigger((c) => c + 1);
               audioEngine.playCelebrationChime(
                 snapshot.music.soundEffectsEnabled,
@@ -446,6 +499,9 @@ export const PublicSite: React.FC<PublicSiteProps> = ({
             }}
             onNextStage={nextStage ? advanceStage : undefined}
             onReplay={() => {
+              setProposalAccepted(false);
+              setFinalRevealed(false);
+              setConfessionAccepted(false);
               setCurrentIndex(0);
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
@@ -532,6 +588,59 @@ export const PublicSite: React.FC<PublicSiteProps> = ({
             />
           );
         }
+        if (section.config?.stageVariant === 'confession') {
+          const nextStage = pageSections[currentIndex + 1];
+          return (
+            <StageConfession
+              section={section}
+              theme={activeTheme}
+              nickname={snapshot.settings.nickname}
+              hasNextStage={Boolean(nextStage)}
+              onAcceptConfession={() => {
+                setConfessionAccepted(true);
+                musicUnlockedRef.current = true;
+                pausedByVideoRef.current = false;
+
+                if (snapshot.music.isEnabled) {
+                  const postAcceptUrl = section.config.confessionAcceptedMusicUrl || '';
+                  const sectionTrack = snapshot.music.sectionTracks[section.id];
+                  const pageTrack = activePage
+                    ? snapshot.music.sectionTracks[`page:${activePage.id}`]
+                    : '';
+                  const targetUrl =
+                    postAcceptUrl || sectionTrack || pageTrack || snapshot.music.trackUrl;
+
+                  if (targetUrl === '__mute__') {
+                    audioEngine.stop();
+                    setIsMusicPlaying(false);
+                  } else if (
+                    targetUrl !== audioEngine.getCurrentUrl() ||
+                    !audioEngine.getPlaying()
+                  ) {
+                    void audioEngine.start(targetUrl, volume).then((ok) => {
+                      setIsMusicPlaying(ok);
+                    });
+                  }
+                }
+
+                setConfettiTrigger((c) => c + 1);
+                window.setTimeout(() => setConfettiTrigger((c) => c + 1), 500);
+                audioEngine.playCelebrationChime(
+                  snapshot.music.soundEffectsEnabled,
+                  snapshot.music.celebrationSfxUrl
+                );
+              }}
+              onNextStage={nextStage ? advanceStage : undefined}
+              onReplay={() => {
+                setProposalAccepted(false);
+                setFinalRevealed(false);
+                setConfessionAccepted(false);
+                setCurrentIndex(0);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+            />
+          );
+        }
         return (
           <CustomSectionRenderer
             section={section}
@@ -542,10 +651,11 @@ export const PublicSite: React.FC<PublicSiteProps> = ({
     }
   };
 
-  const sectionBackdropImage =
-    currentSection?.backgroundType === 'image' && currentSection.backgroundImageUrl
-      ? currentSection.backgroundImageUrl
-      : '';
+  const sectionHasCustomBgImage =
+    currentSection?.backgroundType === 'image' && Boolean(currentSection.backgroundImageUrl);
+  const sectionBackdropImage = sectionHasCustomBgImage
+    ? currentSection!.backgroundImageUrl
+    : '';
   const sectionBackdropVideo =
     currentSection?.backgroundType === 'video' && currentSection.backgroundVideoUrl
       ? currentSection.backgroundVideoUrl
@@ -553,8 +663,19 @@ export const PublicSite: React.FC<PublicSiteProps> = ({
 
   const effectiveBackdropVideo =
     sectionBackdropVideo || (!sectionBackdropImage ? activeTheme.backgroundVideoUrl : '');
-  const effectiveBackdropImage =
+  const rawBackdropImage =
     sectionBackdropImage || activePage.backgroundImageUrl || activeTheme.backgroundImageUrl;
+  const parsedBackdrop = parseFramedUrl(rawBackdropImage);
+  const backdropFraming = sectionHasCustomBgImage
+    ? {
+        posX: currentSection?.styleConfig?.bgPosX ?? parsedBackdrop.framing.posX,
+        posY: currentSection?.styleConfig?.bgPosY ?? parsedBackdrop.framing.posY,
+        zoom: currentSection?.styleConfig?.bgZoom ?? parsedBackdrop.framing.zoom,
+      }
+    : parsedBackdrop.framing;
+  const backdropOverlayOpacity = sectionHasCustomBgImage
+    ? currentSection?.styleConfig?.overlayOpacity ?? 0.55
+    : 0.55;
 
   return (
     <div
@@ -581,15 +702,20 @@ export const PublicSite: React.FC<PublicSiteProps> = ({
           />
           <div className="absolute inset-0 bg-black/55" />
         </div>
-      ) : effectiveBackdropImage ? (
-        <div className="pointer-events-none fixed inset-0 z-0">
+      ) : parsedBackdrop.cleanUrl ? (
+        <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
           <img
-            src={effectiveBackdropImage}
+            src={parsedBackdrop.cleanUrl}
             alt=""
             referrerPolicy="no-referrer"
             className="h-full w-full object-cover"
+            style={getBackgroundImageStyle(
+              backdropFraming.posX,
+              backdropFraming.posY,
+              backdropFraming.zoom
+            )}
           />
-          <div className="absolute inset-0 bg-black/55" />
+          <div className="absolute inset-0 bg-black" style={{ opacity: backdropOverlayOpacity }} />
         </div>
       ) : null}
 
@@ -605,6 +731,8 @@ export const PublicSite: React.FC<PublicSiteProps> = ({
         activeStageType={
           currentSection?.config?.stageVariant === 'proposal'
             ? 'final_surprise'
+            : currentSection?.config?.stageVariant === 'confession'
+            ? 'love_letter'
             : currentSection?.sectionType
         }
         confettiTrigger={confettiTrigger}

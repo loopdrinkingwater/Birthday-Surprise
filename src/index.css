@@ -226,6 +226,15 @@
   }
 }
 
+@keyframes wishBorderSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 @keyframes cakeStandEnter {
   0% {
     opacity: 0;
@@ -426,6 +435,10 @@
     teaseGentlePulse 2.4s ease-in-out 0.45s infinite;
 }
 
+.animate-wish-border-spin {
+  animation: wishBorderSpin 5s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-float-slow,
   .animate-glow-pulse,
@@ -447,7 +460,8 @@
   .animate-candle-place,
   .animate-flame-ignite,
   .animate-smoke-wisp,
-  .animate-tease-pop {
+  .animate-tease-pop,
+  .animate-wish-border-spin {
     animation: none !important;
     transition: none !important;
   }

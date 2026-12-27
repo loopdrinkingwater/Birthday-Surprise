@@ -172,7 +172,7 @@ function ensureBuiltInStages(sections: SiteSection[], useUuid: boolean): SiteSec
         backgroundValue: '',
         backgroundImageUrl: '',
         backgroundVideoUrl: '',
-        buttonText: 'Replay From Beginning',
+        buttonText: 'One Honest Word',
         buttonUrl: '',
         animationPreset: 'fade-up',
         styleConfig: { textAlign: 'center' },
@@ -186,6 +186,90 @@ function ensureBuiltInStages(sections: SiteSection[], useUuid: boolean): SiteSec
         },
       });
     }
+  }
+
+  if (!nextSections.some((s) => s.config?.stageVariant === 'confession')) {
+    const proposalSec = nextSections.find((s) => s.config?.stageVariant === 'proposal');
+    const videoSec = nextSections.find((s) => s.sectionType === 'video_surprise');
+    const finalSec = nextSections.find((s) => s.sectionType === 'final_surprise');
+    const targetPageId =
+      proposalSec?.pageId || videoSec?.pageId || finalSec?.pageId || nextSections[0]?.pageId || '';
+
+    if (targetPageId) {
+      const insertOrder = proposalSec
+        ? proposalSec.sortOrder + 1
+        : videoSec
+        ? videoSec.sortOrder + 1
+        : finalSec
+        ? finalSec.sortOrder + 1
+        : nextSections.length;
+
+      nextSections = nextSections.map((s) => {
+        if (s.pageId === targetPageId && s.sortOrder >= insertOrder) {
+          return { ...s, sortOrder: s.sortOrder + 1 };
+        }
+        if (
+          s.config?.stageVariant === 'proposal' &&
+          (!s.buttonText || s.buttonText.toLowerCase().includes('replay'))
+        ) {
+          return {
+            ...s,
+            buttonText: 'One Honest Word',
+          };
+        }
+        return s;
+      });
+
+      nextSections.push({
+        id: useUuid ? crypto.randomUUID() : 'sec-confession',
+        pageId: targetPageId,
+        sectionType: 'custom_text',
+        title: 'One Last Honest Truth',
+        subtitle:
+          'Before our forever begins, there is one truth I never want to hide from you.',
+        sortOrder: insertOrder,
+        isEnabled: true,
+        isVisible: true,
+        layout: 'centered',
+        heightMode: 'screen',
+        backgroundType: 'gradient',
+        backgroundValue: '',
+        backgroundImageUrl: '',
+        backgroundVideoUrl: '',
+        buttonText: 'Replay From Beginning',
+        buttonUrl: '',
+        animationPreset: 'fade-up',
+        styleConfig: { textAlign: 'center' },
+        config: {
+          stageVariant: 'confession',
+          bodyContent:
+            "Pakhi, I am not a perfect man. I have one stubborn bad habit — smoking cigarettes — that I still haven't been able to leave behind, and honestly, it may never completely go away. I know you deserve the best version of me, and I never want to hide a single flaw from you. Still, I promise you a heart with zero secrets and a love that chooses you in every lifetime.",
+          confessionAcceptText: 'Ok, Mene Nilam ❤️',
+          confessionNoText: 'Na Manbo Na',
+          confessionAcceptedTitle: 'You Are My Whole World',
+          confessionAcceptedMessage:
+            'Hearing that from you means everything to me, Pakhi. Imperfect as I am, every beat of this heart belongs only to you, forever.',
+        },
+      });
+    }
+  } else {
+    nextSections = nextSections.map((s) => {
+      if (s.config?.stageVariant === 'confession' && s.config.confessionNoText === undefined) {
+        const nextAccept =
+          !s.config.confessionAcceptText || s.config.confessionAcceptText === 'Tobuo Tomakei Chai ❤️'
+            ? 'Ok, Mene Nilam ❤️'
+            : s.config.confessionAcceptText;
+        return {
+          ...s,
+          config: {
+            ...s.config,
+            confessionAcceptText: nextAccept,
+            confessionNoText: 'Na Manbo Na',
+          },
+        };
+      }
+      return s;
+    });
   }
 
   return nextSections.sort((a, b) => a.sortOrder - b.sortOrder);
@@ -395,7 +479,11 @@ function loadLocalDraft(): BuilderState {
         !existingSections.some(
           (s) => s.sectionType === 'gallery' && s.config?.galleryCategory === 'memories_2'
         ) ||
-        !existingSections.some((s) => s.config?.stageVariant === 'proposal');
+        !existingSections.some((s) => s.config?.stageVariant === 'proposal') ||
+        !existingSections.some((s) => s.config?.stageVariant === 'confession') ||
+        existingSections.some(
+          (s) => s.config?.stageVariant === 'confession' && s.config.confessionNoText === undefined
+        );
       if (needsBuiltInStage) {
         parsed.sections = ensureBuiltInStages(existingSections, false);
         localStorage.setItem(LOCAL_DRAFT_KEY, JSON.stringify(parsed));
@@ -439,7 +527,11 @@ export const siteService = {
               !pubSections.some(
                 (s) => s.sectionType === 'gallery' && s.config?.galleryCategory === 'memories_2'
               ) ||
-              !pubSections.some((s) => s.config?.stageVariant === 'proposal'));
+              !pubSections.some((s) => s.config?.stageVariant === 'proposal') ||
+              !pubSections.some((s) => s.config?.stageVariant === 'confession') ||
+              pubSections.some(
+                (s) => s.config?.stageVariant === 'confession' && s.config.confessionNoText === undefined
+              ));
           if (parsedPub.snapshot && needsPubStage) {
             parsedPub.snapshot.sections = ensureBuiltInStages(pubSections, false);
             localStorage.setItem(LOCAL_PUBLISHED_KEY, JSON.stringify(parsedPub));
@@ -492,6 +584,11 @@ export const siteService = {
     }
 
     const sec = (payload.securityMeta || {}) as Record<string, unknown>;
+    const normalizedSnapshot = normalizeSnapshot(payload.snapshot as Record<string, unknown>);
+    const syncedSnapshot: SiteSnapshot = {
+      ...normalizedSnapshot,
+      sections: ensureBuiltInStages(normalizedSnapshot.sections, true),
+    };
     return {
       status: 'published',
       versionNumber: Number(payload.versionNumber || 1),
@@ -502,7 +599,7 @@ export const siteService = {
         publicAccessMode: (sec.publicAccessMode ?? 'pin_protected') as SecurityMeta['publicAccessMode'],
         sessionTimeoutMinutes: Number(sec.sessionTimeoutMinutes ?? 120),
       },
-      snapshot: normalizeSnapshot(payload.snapshot as Record<string, unknown>),
+      snapshot: syncedSnapshot,
     };
   },
 
