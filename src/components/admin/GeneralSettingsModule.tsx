@@ -176,10 +176,47 @@ export const GeneralSettingsModule: React.FC<GeneralSettingsModuleProps> = ({
             />
           </div>
 
-          <div className="sm:col-span-2">
+          <div className="sm:col-span-2 rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-4">
+            <div>
+              <h2 className="text-sm font-semibold text-slate-900">
+                Link Share Preview (WhatsApp / Facebook / Messenger)
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Customize the exact title, description, and image shown when you share the website link. Remember to click <strong>Publish</strong> after editing.
+              </p>
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-slate-700" htmlFor="gen-share-title">
+                Link Share Title
+              </label>
+              <input
+                id="gen-share-title"
+                type="text"
+                value={s.seoTitle}
+                onChange={(e) => onUpdateSettings({ seoTitle: e.target.value })}
+                placeholder={s.websiteTitle || 'Enter the title shown when sharing the link...'}
+                className="w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-rose-500 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-slate-700" htmlFor="gen-share-desc">
+                Link Share Description
+              </label>
+              <textarea
+                id="gen-share-desc"
+                rows={2}
+                value={s.seoDescription}
+                onChange={(e) => onUpdateSettings({ seoDescription: e.target.value })}
+                placeholder={s.websiteDescription || 'Short preview text shown under the title...'}
+                className="w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-rose-500 focus:outline-none"
+              />
+            </div>
+
             <MediaPickerField
-              label="Social Sharing Image (Link preview when shared on WhatsApp / Facebook)"
-              value={s.socialImageUrl}
+              label="Social Sharing Image"
+              value={s.ogImageUrl || s.socialImageUrl}
               accept="image"
               bucket="website-assets"
               category="assets"
@@ -188,7 +225,29 @@ export const GeneralSettingsModule: React.FC<GeneralSettingsModuleProps> = ({
               onAddMedia={onAddMedia}
               onNotify={onNotify}
             />
-            <p className="mt-2 text-[11px] text-slate-500">
+
+            <div className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm max-w-md">
+              {(s.ogImageUrl || s.socialImageUrl) && (
+                <div className="aspect-[1.91/1] w-full overflow-hidden bg-slate-100">
+                  <img
+                    src={s.ogImageUrl || s.socialImageUrl}
+                    alt="Link share preview"
+                    referrerPolicy="no-referrer"
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+              )}
+              <div className="p-3">
+                <p className="truncate text-sm font-semibold text-slate-900">
+                  {s.seoTitle || s.websiteTitle || 'Untitled Website'}
+                </p>
+                <p className="mt-0.5 line-clamp-2 text-xs text-slate-500">
+                  {s.seoDescription || s.websiteDescription || 'No description set yet.'}
+                </p>
+              </div>
+            </div>
+
+            <p className="text-[11px] text-slate-500">
               Note: To change stage backgrounds, gift box, or gallery photos, go to <strong>Content Editor</strong> or <strong>Media Library</strong>, then click <strong>Publish</strong> at the top right.
             </p>
           </div>

@@ -29,24 +29,27 @@ export const GlobalSettingsModule: React.FC<GlobalSettingsModuleProps> = ({
       <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
         <div className="grid gap-5 sm:grid-cols-2">
           <div className="sm:col-span-2">
-            <label className="mb-1.5 block text-xs font-medium text-slate-700">SEO Title</label>
+            <label className="mb-1.5 block text-xs font-medium text-slate-700">
+              SEO / Link Share Title
+            </label>
             <input
               type="text"
               value={s.seoTitle}
               onChange={(e) => onUpdateSettings({ seoTitle: e.target.value })}
+              placeholder={s.websiteTitle || 'Title shown when link is shared'}
               className="w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900"
             />
           </div>
 
           <div className="sm:col-span-2">
             <MediaPickerField
-              label="Open Graph Share Image"
-              value={s.ogImageUrl}
+              label="Open Graph / Link Share Image"
+              value={s.ogImageUrl || s.socialImageUrl}
               accept="image"
               bucket="website-assets"
               category="assets"
               mediaLibrary={state.mediaLibrary}
-              onChange={(url) => onUpdateSettings({ ogImageUrl: url })}
+              onChange={(url) => onUpdateSettings({ ogImageUrl: url, socialImageUrl: url })}
               onAddMedia={onAddMedia}
               onNotify={onNotify}
             />
@@ -54,12 +57,13 @@ export const GlobalSettingsModule: React.FC<GlobalSettingsModuleProps> = ({
 
           <div className="sm:col-span-2">
             <label className="mb-1.5 block text-xs font-medium text-slate-700">
-              SEO Description
+              SEO / Link Share Description
             </label>
             <textarea
               rows={2}
               value={s.seoDescription}
               onChange={(e) => onUpdateSettings({ seoDescription: e.target.value })}
+              placeholder={s.websiteDescription || 'Description shown when link is shared'}
               className="w-full rounded-lg border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900"
             />
           </div>

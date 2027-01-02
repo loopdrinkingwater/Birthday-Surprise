@@ -158,13 +158,32 @@ export const PublicSite: React.FC<PublicSiteProps> = ({
     setIsVideoFullscreen(false);
   }, [activePage?.id]);
 
-  // Update document SEO title, favicon, & OpenGraph meta dynamically
+  // Update document SEO title, favicon, & OpenGraph / Twitter meta dynamically
   useEffect(() => {
     if (!snapshot || previewSnapshot) return;
     const { seoTitle, websiteTitle, seoDescription, websiteDescription, faviconUrl, ogImageUrl, socialImageUrl } =
       snapshot.settings;
 
-    document.title = seoTitle || websiteTitle;
+    const effectiveTitle = (seoTitle || websiteTitle || '').trim();
+    const effectiveDesc = (seoDescription || websiteDescription || '').trim();
+    const shareImg = ogImageUrl || socialImageUrl;
+
+    const setMetaTag = (attr: 'name' | 'property', key: string, value: string) => {
+      if (!value) return;
+      let el = document.querySelector<HTMLMetaElement>(`meta[${attr}="${key}"]`);
+      if (!el) {
+        el = document.createElement('meta');
+        el.setAttribute(attr, key);
+        document.head.appendChild(el);
+      }
+      el.content = value;
+    };
+
+    if (effectiveTitle) {
+      document.title = effectiveTitle;
+      setMetaTag('property', 'og:title', effectiveTitle);
+      setMetaTag('name', 'twitter:title', effectiveTitle);
+    }
 
     if (faviconUrl) {
       let iconLink = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
@@ -176,22 +195,15 @@ export const PublicSite: React.FC<PublicSiteProps> = ({
       iconLink.href = faviconUrl;
     }
 
-    const desc = seoDescription || websiteDescription;
-    if (desc) {
-      document.querySelector('meta[name="description"]')?.setAttribute('content', desc);
-      document.querySelector('meta[property="og:description"]')?.setAttribute('content', desc);
+    if (effectiveDesc) {
+      setMetaTag('name', 'description', effectiveDesc);
+      setMetaTag('property', 'og:description', effectiveDesc);
+      setMetaTag('name', 'twitter:description', effectiveDesc);
     }
-    document.querySelector('meta[property="og:title"]')?.setAttribute('content', seoTitle || websiteTitle);
 
-    const shareImg = ogImageUrl || socialImageUrl;
     if (shareImg) {
-      let ogImg = document.querySelector<HTMLMetaElement>('meta[property="og:image"]');
-      if (!ogImg) {
-        ogImg = document.createElement('meta');
-        ogImg.setAttribute('property', 'og:image');
-        document.head.appendChild(ogImg);
-      }
-      ogImg.content = shareImg;
+      setMetaTag('property', 'og:image', shareImg);
+      setMetaTag('name', 'twitter:image', shareImg);
     }
   }, [snapshot, previewSnapshot]);
 
@@ -824,40 +836,6 @@ export const PublicSite: React.FC<PublicSiteProps> = ({
           </div>
         )}
       </main>
-
-      {/* Stage Step Indicator (when unlocked & multiple stages exist) */}
-      {pageSections.length > 1 && currentSection?.sectionType !== 'password' && (
-        <nav
-          aria-label="Surprise stages"
-          className="fixed bottom-3 left-3 z-40 flex items-center gap-1 rounded-full border border-white/15 bg-black/55 px-2 py-1.5 backdrop-blur-md sm:bottom-4 sm:left-4 sm:gap-1.5 sm:px-3 sm:py-2"
-        >
-          {pageSections.map((sec, idx) => {
-            const active = idx === currentIndex;
-            const locked =
-              !isUnlocked &&
-              !skipPasswordInPreview &&
-              (bundle.securityMeta?.passwordProtectionEnabled ?? true) &&
-              idx > 0 &&
-              snapshot.sections.some((s) => s.sectionType === 'password' && s.isEnabled);
-
-            return (
-              <button
-                key={sec.id}
-                type="button"
-                disabled={locked}
-                onClick={() => {
-                  setCurrentIndex(idx);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
-                aria-label={`Stage ${idx + 1}: ${sec.title}`}
-                className={`h-1.5 rounded-full transition-all sm:h-2.5 ${
-                  active ? 'w-3.5 bg-white sm:w-6' : 'w-1.5 bg-white/35 hover:bg-white/65 sm:w-2.5'
-                } ${locked ? 'cursor-not-allowed opacity-30' : ''}`}
-              />
-            );
-          })}
-        </nav>
-      )}
     </div>
   );
 };
